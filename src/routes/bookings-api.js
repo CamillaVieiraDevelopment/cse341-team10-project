@@ -81,18 +81,69 @@ const router = Router();
  * @swagger
  * /api/bookings:
  *   get:
- *     summary: Retrieve bookings
- *     description: Admins receive every booking, newest first. Other signed-in users receive only the bookings where one of the passengers has their email.
+ *     summary: Retrieve a page of bookings
+ *     description: Admins receive every booking. Other signed-in users receive only the bookings where one of the passengers has their email. Results are paginated and sorted by booking date, newest first by default.
  *     tags: [Bookings]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number, starting at 1.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: pageSize
+ *         description: Number of bookings per page.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: order
+ *         description: Sort direction for the booking date.
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: desc
  *     responses:
  *       200:
- *         description: A list of bookings retrieved successfully.
+ *         description: A page of bookings, with paging details.
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Booking'
+ *               type: object
+ *               properties:
+ *                 items:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Booking'
+ *                 page:
+ *                   type: integer
+ *                   example: 1
+ *                 pageSize:
+ *                   type: integer
+ *                   example: 10
+ *                 totalItems:
+ *                   type: integer
+ *                   example: 23
+ *                 totalPages:
+ *                   type: integer
+ *                   example: 3
+ *                 order:
+ *                   type: string
+ *                   example: desc
+ *       400:
+ *         description: An invalid page, pageSize, or order value.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: pageSize must be a whole number from 1 to 50.
  *       401:
  *         description: Authentication required.
  *         content:
