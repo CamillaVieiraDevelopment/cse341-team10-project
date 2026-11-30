@@ -1,4 +1,5 @@
 import booking from "./schemas/bookings.js";
+import { getDb } from "../db/connect.js";
 
 export async function createBooking(bookingData) {
   const createdBooking = await booking.create(bookingData);
@@ -39,10 +40,54 @@ export async function deleteBooking(id) {
 
   return result.deletedCount === 1;
 }
-export async function getBookingsPage({ passengerEmail, page, pageSize, order }) {
-  const filter = passengerEmail === undefined
-    ? {}
-    : { "passengers.email": passengerEmail };
+const startOfUtcDay = (dateString) => {
+  return new Date(`${dateString}T00:00:00.000Z`);
+};
+
+const startOfNextUtcDay = (dateString) => {
+  const date = startOfUtcDay(dateString);
+
+  date.setUTCDate(date.getUTCDate() + 1);
+
+  return date;
+};
+
+const buildBookingFilter = ({ passengerEmail, ticketClass, dateFrom, dateTo }) => {
+  const filter = {};
+
+  if (passengerEmail !== undefined) {
+    filter["passengers.email"] = passengerEmail;
+  }
+
+  if (ticketClass) {
+    filter.ticketClass = ticketClass;
+  }
+
+  if (dateFrom || dateTo) {
+    filter.createdAt = {};
+
+    if (dateFrom) {
+      filter.createdAt.$gte = startOfUtcDay(dateFrom);
+    }
+
+    if (dateTo) {
+      filter.createdAt.$lt = startOfNextUtcDay(dateTo);
+    }
+  }
+
+  return filter;
+};
+
+export async function getBookingsPage({
+  passengerEmail,
+  ticketClass,
+  dateFrom,
+  dateTo,
+  page,
+  pageSize,
+  order,
+}) {
+  const filter = buildBookingFilter({ passengerEmail, ticketClass, dateFrom, dateTo });
   const direction = order === "asc" ? 1 : -1;
   const collation = { locale: "en", strength: 2 };
 
@@ -57,4 +102,12 @@ export async function getBookingsPage({ passengerEmail, page, pageSize, order })
   const totalItems = await booking.countDocuments(filter).collation(collation);
 
   return { items, totalItems };
+}
+export async function getTicketClassOptions() {
+  const ticketClasses = await getDb().collection("ticketClasses").find({}).toArray();
+
+  return ticketClasses.map((ticketClass) => ({
+    code: String(ticketClass.class).toLowerCase(),
+    name: ticketClass.name,
+  }));
 }

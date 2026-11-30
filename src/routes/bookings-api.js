@@ -81,8 +81,8 @@ const router = Router();
  * @swagger
  * /api/bookings:
  *   get:
- *     summary: Retrieve a page of bookings
- *     description: Admins receive every booking. Other signed-in users receive only the bookings where one of the passengers has their email. Results are paginated and sorted by booking date, newest first by default.
+ *     summary: Retrieve a filtered page of bookings
+ *     description: Admins receive every booking. Other signed-in users receive only the bookings where one of the passengers has their email. Results can be filtered by ticket class and booking date range, are paginated, and are sorted by booking date, newest first by default. Dates are interpreted in UTC, and dateTo includes the whole day.
  *     tags: [Bookings]
  *     parameters:
  *       - in: query
@@ -107,9 +107,29 @@ const router = Router();
  *           type: string
  *           enum: [asc, desc]
  *           default: desc
+ *       - in: query
+ *         name: ticketClass
+ *         description: Only return bookings for this ticket class (case-insensitive). Must be one of the class codes in the ticket classes collection.
+ *         schema:
+ *           type: string
+ *           example: standard
+ *       - in: query
+ *         name: dateFrom
+ *         description: Only return bookings made on or after this date (UTC), in YYYY-MM-DD format.
+ *         schema:
+ *           type: string
+ *           format: date
+ *           example: '2026-11-01'
+ *       - in: query
+ *         name: dateTo
+ *         description: Only return bookings made on or before this date (UTC), in YYYY-MM-DD format. Must not be before dateFrom.
+ *         schema:
+ *           type: string
+ *           format: date
+ *           example: '2026-11-30'
  *     responses:
  *       200:
- *         description: A page of bookings, with paging details.
+ *         description: A page of bookings, with paging and filter details.
  *         content:
  *           application/json:
  *             schema:
@@ -134,8 +154,24 @@ const router = Router();
  *                 order:
  *                   type: string
  *                   example: desc
+ *                 filters:
+ *                   type: object
+ *                   description: The filters that were applied. A filter that was not provided is null.
+ *                   properties:
+ *                     ticketClass:
+ *                       type: string
+ *                       nullable: true
+ *                       example: standard
+ *                     dateFrom:
+ *                       type: string
+ *                       nullable: true
+ *                       example: '2026-11-01'
+ *                     dateTo:
+ *                       type: string
+ *                       nullable: true
+ *                       example: '2026-11-30'
  *       400:
- *         description: An invalid page, pageSize, or order value.
+ *         description: An invalid page, pageSize, order, ticketClass, dateFrom, or dateTo value.
  *         content:
  *           application/json:
  *             schema:
@@ -143,7 +179,7 @@ const router = Router();
  *               properties:
  *                 message:
  *                   type: string
- *                   example: pageSize must be a whole number from 1 to 50.
+ *                   example: ticketClass must be one of standard, premium, first.
  *       401:
  *         description: Authentication required.
  *         content:
