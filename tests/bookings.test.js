@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import bookingsApiRouter from '../src/routes/bookings-api.js';
 import { createBooking, getBookingById } from '../src/models/bookings.js';
+import bookingModel from '../src/models/schemas/bookings.js';
 
 // A small app with only the bookings API and a stand-in signed-in user.
 // A null user means "signed out", so the real login guard answers with 401.
@@ -483,6 +484,181 @@ describe('GET /api/bookings paging', () => {
         'order=sideways',
     ])('returns 400 for %s', async (query) => {
         const response = await request(buildApp(adminUser)).get(`/api/bookings?${query}`);
+
+        expect(response.status).toBe(400);
+        expect(typeof response.body.message).toBe('string');
+    });
+});
+
+// Sets the booking date directly, because Mongoose fills in createdAt on its own.
+const setCreatedAt = async (id, isoString) => {
+    await bookingModel.collection.updateOne(
+        { id },
+        { $set: { createdAt: new Date(isoString) } }
+    );
+};
+
+const fetchBookings = (user, query = '') => {
+    return request(buildApp(user)).get(`/api/bookings${query}`);
+};
+
+const idsOf = (response) => {
+    return response.body.items.map((booking) => booking.id);
+};
+
+describe('GET /api/bookings filtering', () => {
+    // Four bookings with fixed dates (all UTC), newest first:
+    //   PREM-2  premium  other@example.com  2026-03-05 08:00
+    //   BOB-1   standard bob@example.com    2026-02-10 12:00
+    //   PREM-1  premium  jane@example.com   2026-01-20 23:30
+    //   JANE-1  standard jane@example.com   2026-01-10 12:00
+    beforeEach(async () => {
+        await createBooking({
+            ...buildBooking('PREM-1', [buildPassenger('Prem', 'jane@example.com')]),
+            ticketClass: 'premium',
+        });
+        await createBooking({
+            ...buildBooking('PREM-2', [buildPassenger('Prem', 'other@example.com')]),
+            ticketClass: 'premium',
+        });
+
+        await setCreatedAt('JANE-1', '2026-01-10T12:00:00.000Z');
+        await setCreatedAt('BOB-1', '2026-02-10T12:00:00.000Z');
+        await setCreatedAt('PREM-1', '2026-01-20T23:30:00.000Z');
+        await setCreatedAt('PREM-2', '2026-03-05T08:00:00.000Z');
+    });
+
+    test('filters by ticket class and reports the filter', async () => {
+        const response = await fetchBookings(adminUser, '?ticketClass=premium');
+
+        expect(response.status).toBe(200);
+        expect(idsOf(response)).toEqual(['PREM-2', 'PREM-1']);
+        expect(response.body.totalItems).toBe(2);
+        expect(response.body.filters).toEqual({
+            ticketClass: 'premium',
+            dateFrom: null,
+            dateTo: null,
+        });
+    });
+
+    test('ignores capitalization and spaces in the ticket class', async () => {
+        const response = await fetchBookings(adminUser, '?ticketClass=%20PREMIUM%20');
+
+        expect(response.status).toBe(200);
+        expect(response.body.totalItems).toBe(2);
+        expect(response.body.filters.ticketClass).toBe('premium');
+    });
+
+    test('dateFrom alone returns bookings on or after that day', async () => {
+        const response = await fetchBookings(adminUser, '?dateFrom=2026-02-01');
+
+        expect(idsOf(response)).toEqual(['PREM-2', 'BOB-1']);
+    });
+
+    test('dateTo alone includes the whole of that day', async () => {
+        const response = await fetchBookings(adminUser, '?dateTo=2026-01-20');
+
+        expect(idsOf(response)).toEqual(['PREM-1', 'JANE-1']);
+    });
+
+    test('a date range includes both end days', async () => {
+        const response = await fetchBookings(
+            adminUser,
+            '?dateFrom=2026-01-15&dateTo=2026-02-10'
+        );
+
+        expect(idsOf(response)).toEqual(['BOB-1', 'PREM-1']);
+        expect(response.body.filters).toMatchObject({
+            dateFrom: '2026-01-15',
+            dateTo: '2026-02-10',
+        });
+    });
+
+    test('the same date for both ends returns that day only', async () => {
+        const response = await fetchBookings(
+            adminUser,
+            '?dateFrom=2026-01-20&dateTo=2026-01-20'
+        );
+
+        expect(idsOf(response)).toEqual(['PREM-1']);
+    });
+
+    test('a ticket class and a date can be combined', async () => {
+        const response = await fetchBookings(
+            adminUser,
+            '?ticketClass=standard&dateFrom=2026-02-01'
+        );
+
+        expect(idsOf(response)).toEqual(['BOB-1']);
+    });
+
+    test('returns an empty page when nothing matches', async () => {
+        const response = await fetchBookings(adminUser, '?dateTo=2000-01-01');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toEqual([]);
+        expect(response.body.totalItems).toBe(0);
+        expect(response.body.totalPages).toBe(0);
+    });
+
+    test('treats empty filter values as not provided', async () => {
+        const response = await fetchBookings(
+            adminUser,
+            '?ticketClass=&dateFrom=&dateTo='
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.totalItems).toBe(4);
+        expect(response.body.filters).toEqual({
+            ticketClass: null,
+            dateFrom: null,
+            dateTo: null,
+        });
+    });
+
+    test('filtered results are paginated with filtered totals', async () => {
+        const response = await fetchBookings(
+            adminUser,
+            '?ticketClass=standard&pageSize=1&page=2'
+        );
+
+        expect(idsOf(response)).toEqual(['JANE-1']);
+        expect(response.body).toMatchObject({
+            page: 2,
+            pageSize: 1,
+            totalItems: 2,
+            totalPages: 2,
+        });
+    });
+
+    test('a customer filtering by class only sees their own bookings', async () => {
+        const response = await fetchBookings(janeUser, '?ticketClass=premium');
+
+        expect(idsOf(response)).toEqual(['PREM-1']);
+        expect(response.body.totalItems).toBe(1);
+    });
+
+    test('a customer filtering by date only sees their own bookings', async () => {
+        const response = await fetchBookings(
+            janeUser,
+            '?dateFrom=2026-01-01&dateTo=2026-12-31'
+        );
+
+        expect(idsOf(response)).toEqual(['PREM-1', 'JANE-1']);
+        expect(response.body.totalItems).toBe(2);
+    });
+
+    test.each([
+        'ticketClass=nonsense',
+        'ticketClass=a&ticketClass=b',
+        'dateFrom=11/28/2026',
+        'dateFrom=abc',
+        'dateFrom=2026-02-30',
+        'dateTo=2026-13-01',
+        'dateTo=2026-1-5',
+        'dateFrom=2026-03-01&dateTo=2026-02-01',
+    ])('returns 400 for %s', async (query) => {
+        const response = await fetchBookings(adminUser, `?${query}`);
 
         expect(response.status).toBe(400);
         expect(typeof response.body.message).toBe('string');
