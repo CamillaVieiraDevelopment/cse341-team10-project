@@ -171,8 +171,8 @@ router.get('/', requireApiLogin, getAllBookings);
  * @swagger
  * /api/bookings/{id}:
  *   put:
- *     summary: Update a booking
- *     description: Updates the ticket class, day, and passengers of a booking. Admins can update any booking. Other users can update only bookings where they are a passenger.
+ *     summary: Update a booking 
+ *     description: Updates the ticket class, day, and passengers of a booking. Admins can update any booking. Other users can update only bookings where they are a passenger. The ticket class must be one of the known class codes, and the day must be one the booking's schedule operates on. Both are case-insensitive.
  *     tags: [Bookings]
  *     parameters:
  *       - in: path
@@ -194,8 +194,11 @@ router.get('/', requireApiLogin, getAllBookings);
  *             properties:
  *               ticketClass:
  *                 type: string
+ *                 description: One of the class codes in the ticket classes collection.
+ *                 example: standard
  *               selectedDay:
  *                 type: string
+ *                 description: One of the operating days of the booking's schedule.
  *                 example: monday
  *               passengers:
  *                 type: array
@@ -225,7 +228,7 @@ router.get('/', requireApiLogin, getAllBookings);
  *             schema:
  *               $ref: '#/components/schemas/Booking'
  *       400:
- *         description: Missing or invalid booking fields.
+ *         description: Missing or invalid booking fields, an unknown ticketClass, or a selectedDay that the booking's schedule does not run on.
  *       401:
  *         description: Authentication required.
  *       403:

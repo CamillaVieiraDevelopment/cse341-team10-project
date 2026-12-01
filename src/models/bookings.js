@@ -1,4 +1,5 @@
 import booking from "./schemas/bookings.js";
+import { getDb } from "../db/connect.js";
 
 export async function createBooking(bookingData) {
   const createdBooking = await booking.create(bookingData);
@@ -12,6 +13,21 @@ export async function getAllBookings() {
 
 export async function getBookingById(id) {
   return booking.findOne({ id }).lean();
+}
+export async function getScheduleDays(scheduleId) {
+  const schedule = await getDb().collection("schedules").findOne({ id: scheduleId });
+
+  if (!schedule || !Array.isArray(schedule.daysOfWeek)) {
+    return [];
+  }
+
+  return schedule.daysOfWeek.map((day) => String(day).trim().toLowerCase());
+}
+
+export async function getTicketClassCodes() {
+  const ticketClasses = await getDb().collection("ticketClasses").find({}).toArray();
+
+  return ticketClasses.map((ticketClass) => String(ticketClass.class).trim().toLowerCase());
 }
 export async function getBookingsByPassengerEmail(email) {
   return booking

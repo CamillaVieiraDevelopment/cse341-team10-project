@@ -1,12 +1,10 @@
-
-import { getDb } from '../db/connect.js';
-import { generateConfirmationCode } from '../includes/helpers.js';
-import { parseBookingQuery } from '../includes/booking-query.js';
 import {
     createBooking,
     deleteBooking,
     getBookingById,
     getBookingsPage,
+    getScheduleDays,
+    getTicketClassCodes,
     updateBooking,
 } from '../models/bookings.js';
 
@@ -93,17 +91,46 @@ const updateBookingHandler = async (req, res) => {
             });
         }
 
-        const { ticketClass, selectedDay, passengers } = req.body ?? {};
+               const { ticketClass, selectedDay, passengers } = req.body ?? {};
 
-        if (!ticketClass || !selectedDay || !Array.isArray(passengers)) {
+        if (
+            typeof ticketClass !== 'string'
+            || typeof selectedDay !== 'string'
+            || !Array.isArray(passengers)
+        ) {
             return res.status(400).json({
                 message: 'Missing or invalid booking fields.',
             });
         }
 
+        const normalizedClass = ticketClass.trim().toLowerCase();
+        const normalizedDay = selectedDay.trim().toLowerCase();
+
+        const validClasses = await getTicketClassCodes();
+
+        if (!validClasses.includes(normalizedClass)) {
+            return res.status(400).json({
+                message: `Ticket Class must be one of: ${validClasses.join(', ')}.`,
+            });
+        }
+
+        const scheduleDays = await getScheduleDays(existingBooking.scheduleId);
+
+        if (scheduleDays.length === 0) {
+            return res.status(400).json({
+                message: 'The schedule for this booking could not be found.',
+            });
+        }
+
+        if (!scheduleDays.includes(normalizedDay)) {
+            return res.status(400).json({
+                message: `Selected day must be one of this schedule's operating days: ${scheduleDays.join(', ')}.`,
+            });
+        }
+
         const updatedBooking = await updateBooking(requestedId, {
-            ticketClass,
-            selectedDay,
+            ticketClass: normalizedClass,
+            selectedDay: normalizedDay,
             passengers,
         });
 
@@ -315,8 +342,14 @@ const bookingConfirmationPage = async (req, res, next) => {
 };
 
 const bookingsAdminPage = (req, res) => {
+    const admin = isAdmin(req.user);
+
     return res.render('bookings', {
-        title: 'Bookings Admin',
+        title: admin ? 'Bookings Admin' : 'My Bookings',
+        heading: admin ? 'Bookings Admin' : 'My Bookings',
+        description: admin
+            ? 'Every booking made on the Kizuna Rail network.'
+            : 'The bookings where you are listed as a passenger.',
     });
 };
 
