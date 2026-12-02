@@ -173,3 +173,20 @@
         }
     }
 }
+.bookings-admin-catalog {
+    .bookings-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin-top: var(--space-lg);
+    }
+
+    .bookings-pagination[hidden] {
+        display: none;
+    }
+
+    .bookings-page-status {
+        color: var(--clr-text-secondary);
+    }
+}

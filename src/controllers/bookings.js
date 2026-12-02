@@ -1,12 +1,11 @@
-
 import { getDb } from '../db/connect.js';
 import { generateConfirmationCode } from '../includes/helpers.js';
+import { parseBookingQuery } from '../includes/booking-query.js';
 import {
     createBooking,
     deleteBooking,
-    getAllBookings as findAllBookings,
     getBookingById,
-    getBookingsByPassengerEmail as findBookingsByPassengerEmail,
+    getBookingsPage,
     getScheduleDays,
     getTicketClassCodes,
     updateBooking,
@@ -34,25 +33,42 @@ const canManageBooking = (booking, user) => {
     return isAdmin(user) || isPassengerOnBooking(booking, user);
 };
 
-const findBookingsForUser = async (user) => {
+const findBookingsForUser = async (user, options) => {
     if (isAdmin(user)) {
-        return findAllBookings();
+        return getBookingsPage(options);
     }
 
     if (!user.email) {
-        return [];
+        return { items: [], totalItems: 0 };
     }
 
-    return findBookingsByPassengerEmail(user.email);
+    return getBookingsPage({ ...options, passengerEmail: user.email });
 };
 
 // API Controllers
 
 const getAllBookings = async (req, res) => {
-    try {
-        const bookings = await findBookingsForUser(req.user);
+    const { page, pageSize, order, error: queryError } = parseBookingQuery(req.query);
 
-        return res.status(200).json(bookings);
+    if (queryError) {
+        return res.status(400).json({ message: queryError });
+    }
+
+    try {
+        const { items, totalItems } = await findBookingsForUser(req.user, {
+            page,
+            pageSize,
+            order,
+        });
+
+        return res.status(200).json({
+            items,
+            page,
+            pageSize,
+            totalItems,
+            totalPages: Math.ceil(totalItems / pageSize),
+            order,
+        });
     } catch (error) {
         console.error('Error retrieving bookings:', error);
 
