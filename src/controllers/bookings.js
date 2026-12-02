@@ -3,15 +3,54 @@ import { getDb } from '../db/connect.js';
 import { generateConfirmationCode } from '../includes/helpers.js';
 import {
     createBooking,
+    deleteBooking,
     getAllBookings as findAllBookings,
     getBookingById,
+    getBookingsByPassengerEmail as findBookingsByPassengerEmail,
+    getScheduleDays,
+    getTicketClassCodes,
+    updateBooking,
 } from '../models/bookings.js';
+
+// Access helpers
+
+const isAdmin = (user) => {
+    return user.role === 'admin';
+};
+
+const isPassengerOnBooking = (booking, user) => {
+    if (!user.email) {
+        return false;
+    }
+
+    const userEmail = user.email.toLowerCase();
+
+    return (booking.passengers ?? []).some((passenger) => {
+        return passenger.email?.toLowerCase() === userEmail;
+    });
+};
+
+const canManageBooking = (booking, user) => {
+    return isAdmin(user) || isPassengerOnBooking(booking, user);
+};
+
+const findBookingsForUser = async (user) => {
+    if (isAdmin(user)) {
+        return findAllBookings();
+    }
+
+    if (!user.email) {
+        return [];
+    }
+
+    return findBookingsByPassengerEmail(user.email);
+};
 
 // API Controllers
 
 const getAllBookings = async (req, res) => {
     try {
-        const bookings = await findAllBookings();
+        const bookings = await findBookingsForUser(req.user);
 
         return res.status(200).json(bookings);
     } catch (error) {
@@ -19,6 +58,113 @@ const getAllBookings = async (req, res) => {
 
         return res.status(500).json({
             message: 'An error occurred while retrieving bookings.',
+        });
+    }
+};
+
+const updateBookingHandler = async (req, res) => {
+    const requestedId = req.params.id;
+
+    try {
+        const existingBooking = await getBookingById(requestedId);
+
+        if (!existingBooking) {
+            return res.status(404).json({ message: 'Booking not found.' });
+        }
+
+        if (!canManageBooking(existingBooking, req.user)) {
+            return res.status(403).json({
+                message: 'You do not have permission to change this booking.',
+            });
+        }
+
+               const { ticketClass, selectedDay, passengers } = req.body ?? {};
+
+        if (
+            typeof ticketClass !== 'string'
+            || typeof selectedDay !== 'string'
+            || !Array.isArray(passengers)
+        ) {
+            return res.status(400).json({
+                message: 'Missing or invalid booking fields.',
+            });
+        }
+
+        const normalizedClass = ticketClass.trim().toLowerCase();
+        const normalizedDay = selectedDay.trim().toLowerCase();
+
+        const validClasses = await getTicketClassCodes();
+
+        if (!validClasses.includes(normalizedClass)) {
+            return res.status(400).json({
+                message: `Ticket Class must be one of: ${validClasses.join(', ')}.`,
+            });
+        }
+
+        const scheduleDays = await getScheduleDays(existingBooking.scheduleId);
+
+        if (scheduleDays.length === 0) {
+            return res.status(400).json({
+                message: 'The schedule for this booking could not be found.',
+            });
+        }
+
+        if (!scheduleDays.includes(normalizedDay)) {
+            return res.status(400).json({
+                message: `Selected day must be one of this schedule's operating days: ${scheduleDays.join(', ')}.`,
+            });
+        }
+
+        const updatedBooking = await updateBooking(requestedId, {
+            ticketClass: normalizedClass,
+            selectedDay: normalizedDay,
+            passengers,
+        });
+
+        if (!updatedBooking) {
+            return res.status(404).json({ message: 'Booking not found.' });
+        }
+
+        return res.status(200).json(updatedBooking);
+    } catch (error) {
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                message: 'Missing or invalid booking fields.',
+            });
+        }
+
+        console.error('Error updating booking:', error);
+
+        return res.status(500).json({
+            message: 'An error occurred while updating the booking.',
+        });
+    }
+};
+
+const deleteBookingHandler = async (req, res) => {
+    const requestedId = req.params.id;
+
+    try {
+        const existingBooking = await getBookingById(requestedId);
+
+        if (!existingBooking) {
+            return res.status(404).json({ message: 'Booking not found.' });
+        }
+
+        if (!canManageBooking(existingBooking, req.user)) {
+            return res.status(403).json({
+                message: 'You do not have permission to change this booking.',
+            });
+        }
+
+        await deleteBooking(requestedId);
+
+        return res.status(204).send();
+    } catch (error) {
+        console.error('Error deleting booking:', error);
+
+        return res.status(500).json({
+            message: 'An error occurred while deleting the booking.',
         });
     }
 };
@@ -183,13 +329,21 @@ const bookingConfirmationPage = async (req, res, next) => {
 };
 
 const bookingsAdminPage = (req, res) => {
+    const admin = isAdmin(req.user);
+
     return res.render('bookings', {
-        title: 'Bookings Admin',
+        title: admin ? 'Bookings Admin' : 'My Bookings',
+        heading: admin ? 'Bookings Admin' : 'My Bookings',
+        description: admin
+            ? 'Every booking made on the Kizuna Rail network.'
+            : 'The bookings where you are listed as a passenger.',
     });
 };
 
 export {
     getAllBookings,
+    updateBookingHandler,
+    deleteBookingHandler,
     bookingPage,
     processBookingRequest,
     bookingConfirmationPage,
