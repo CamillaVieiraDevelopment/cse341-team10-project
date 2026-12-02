@@ -6,11 +6,42 @@
 </section>
 
 <section class="bookings-admin-catalog">
+        <form class="bookings-filters" id="bookings-filters">
+        <label class="bookings-filter-field">
+            Ticket class
+            <select name="ticketClass" id="filter-ticket-class">
+                <option value="">All classes</option>
+                <% ticketClassOptions.forEach((option) => { %>
+                    <option value="<%= option.code %>"><%= option.name %></option>
+                <% }) %>
+            </select>
+        </label>
+
+        <label class="bookings-filter-field">
+            From (UTC)
+            <input type="date" name="dateFrom" id="filter-date-from">
+        </label>
+
+        <label class="bookings-filter-field">
+            To (UTC)
+            <input type="date" name="dateTo" id="filter-date-to">
+        </label>
+
+        <div class="bookings-filter-actions">
+            <button type="submit" class="booking-button">Apply</button>
+            <button type="button" class="booking-button booking-button-secondary" id="filter-clear">Clear</button>
+        </div>
+    </form>
     <div class="bookings-state" id="bookings-loading">Loading bookings...</div>
     <div class="bookings-state bookings-error" id="bookings-error" hidden></div>
     <div class="bookings-state" id="bookings-empty" hidden>No bookings yet.</div>
     <div class="bookings-state" id="bookings-message" role="status" hidden></div>
     <div class="bookings-grid" id="bookings-list"></div>
+        <nav class="bookings-pagination" id="bookings-pagination" aria-label="Bookings pages" hidden>
+        <button type="button" class="booking-button" id="bookings-prev">Previous</button>
+        <span class="bookings-page-status" id="bookings-page-status"></span>
+        <button type="button" class="booking-button" id="bookings-next">Next</button>
+    </nav>
 
        <template id="booking-card-template">
         <article class="booking-card">

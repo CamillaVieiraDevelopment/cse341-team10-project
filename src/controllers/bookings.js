@@ -1,14 +1,14 @@
-
 import { getDb } from '../db/connect.js';
 import { generateConfirmationCode } from '../includes/helpers.js';
+import { parseBookingQuery } from '../includes/booking-query.js';
 import {
     createBooking,
     deleteBooking,
-    getAllBookings as findAllBookings,
     getBookingById,
-    getBookingsByPassengerEmail as findBookingsByPassengerEmail,
+    getBookingsPage,
     getScheduleDays,
     getTicketClassCodes,
+    getTicketClassOptions,
     updateBooking,
 } from '../models/bookings.js';
 
@@ -34,25 +34,69 @@ const canManageBooking = (booking, user) => {
     return isAdmin(user) || isPassengerOnBooking(booking, user);
 };
 
-const findBookingsForUser = async (user) => {
+const findBookingsForUser = async (user, options) => {
     if (isAdmin(user)) {
-        return findAllBookings();
+        return getBookingsPage(options);
     }
 
     if (!user.email) {
-        return [];
+        return { items: [], totalItems: 0 };
     }
 
-    return findBookingsByPassengerEmail(user.email);
+    return getBookingsPage({ ...options, passengerEmail: user.email });
 };
 
 // API Controllers
 
 const getAllBookings = async (req, res) => {
-    try {
-        const bookings = await findBookingsForUser(req.user);
+    const {
+        page,
+        pageSize,
+        order,
+        ticketClass,
+        dateFrom,
+        dateTo,
+        error: queryError,
+    } = parseBookingQuery(req.query);
 
-        return res.status(200).json(bookings);
+    if (queryError) {
+        return res.status(400).json({ message: queryError });
+    }
+
+    try {
+        if (ticketClass) {
+            const ticketClassOptions = await getTicketClassOptions();
+            const isKnownClass = ticketClassOptions.some((option) => {
+                return option.code === ticketClass;
+            });
+
+            if (!isKnownClass) {
+                const validCodes = ticketClassOptions.map((option) => option.code).join(', ');
+
+                return res.status(400).json({
+                    message: `ticketClass must be one of: ${validCodes}.`,
+                });
+            }
+        }
+
+        const { items, totalItems } = await findBookingsForUser(req.user, {
+            page,
+            pageSize,
+            order,
+            ticketClass,
+            dateFrom,
+            dateTo,
+        });
+
+        return res.status(200).json({
+            items,
+            page,
+            pageSize,
+            totalItems,
+            totalPages: Math.ceil(totalItems / pageSize),
+            order,
+            filters: { ticketClass, dateFrom, dateTo },
+        });
     } catch (error) {
         console.error('Error retrieving bookings:', error);
 
@@ -328,16 +372,22 @@ const bookingConfirmationPage = async (req, res, next) => {
     }
 };
 
-const bookingsAdminPage = (req, res) => {
-    const admin = isAdmin(req.user);
+const bookingsAdminPage = async (req, res, next) => {
+    try {
+        const ticketClassOptions = await getTicketClassOptions();
+        const admin = isAdmin(req.user);
 
-    return res.render('bookings', {
-        title: admin ? 'Bookings Admin' : 'My Bookings',
-        heading: admin ? 'Bookings Admin' : 'My Bookings',
-        description: admin
-            ? 'Every booking made on the Kizuna Rail network.'
-            : 'The bookings where you are listed as a passenger.',
-    });
+        return res.render('bookings', {
+            title: admin ? 'Bookings Admin' : 'My Bookings',
+            heading: admin ? 'Bookings Admin' : 'My Bookings',
+            description: admin
+                ? 'Every booking made on the Kizuna Rail network.'
+                : 'The bookings where you are listed as a passenger.',
+            ticketClassOptions,
+        });
+    } catch (error) {
+        return next(error);
+    }
 };
 
 export {

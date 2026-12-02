@@ -173,3 +173,50 @@
         }
     }
 }
+.bookings-admin-catalog {
+    .bookings-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin-top: var(--space-lg);
+    }
+
+    .bookings-pagination[hidden] {
+        display: none;
+    }
+
+    .bookings-page-status {
+        color: var(--clr-text-secondary);
+    }
+}
+.bookings-admin-catalog {
+    .bookings-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--space-md);
+        margin-bottom: var(--space-lg);
+    }
+
+    .bookings-filter-field {
+        display: grid;
+        gap: var(--space-xxs);
+        color: var(--clr-text-secondary);
+        font-size: var(--font-size-sm);
+
+        select,
+        input {
+            padding: var(--space-xs);
+            border: 1px solid #b7c4e8;
+            border-radius: var(--radius-sm);
+            color: var(--clr-text-primary);
+            font: inherit;
+        }
+    }
+
+    .bookings-filter-actions {
+        display: flex;
+        gap: var(--space-sm);
+    }
+}

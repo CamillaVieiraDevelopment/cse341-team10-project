@@ -17,6 +17,10 @@ const PASSENGER_FIELDS = [
 
 // The bookings currently on the page, keyed by booking id.
 const bookingsById = new Map();
+const PAGE_SIZE = 10;
+let currentPage = 1;
+let isPageLoading = false;
+let currentFilters = { ticketClass: '', dateFrom: '', dateTo: '' };
 
 const getElement = (id) => {
     return document.getElementById(id);
@@ -133,16 +137,159 @@ const renderBookings = (bookings) => {
     });
 
     listEl.replaceChildren(fragment);
+    emptyEl.textContent = hasActiveFilters()
+        ? 'No bookings match these filters.'
+        : 'No bookings yet.';
     emptyEl.hidden = bookings.length > 0;
 };
+const getPageFromUrl = () => {
+    const value = new URLSearchParams(window.location.search).get('page');
 
-const loadBookings = async () => {
-    const payload = await requestJson('/api/bookings');
-    const bookings = Array.isArray(payload) ? payload : payload.bookings || [];
-
-    renderBookings(bookings);
+    return value !== null && /^[1-9][0-9]*$/.test(value) ? Number(value) : 1;
 };
 
+const getFiltersFromUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+    const filters = { ticketClass: '', dateFrom: '', dateTo: '' };
+
+    FILTER_NAMES.forEach((name) => {
+        filters[name] = params.get(name) ?? '';
+    });
+
+    return filters;
+};
+
+const setUrlState = (page, usePush) => {
+    const url = new URL(window.location.href);
+
+    url.searchParams.set('page', String(page));
+
+    FILTER_NAMES.forEach((name) => {
+        if (currentFilters[name] === '') {
+            url.searchParams.delete(name);
+        } else {
+            url.searchParams.set(name, currentFilters[name]);
+        }
+    });
+
+    if (usePush) {
+        window.history.pushState({}, '', url);
+    } else {
+        window.history.replaceState({}, '', url);
+    }
+};
+const updatePagination = (payload) => {
+    const paginationEl = getElement('bookings-pagination');
+    const statusEl = getElement('bookings-page-status');
+    const prevButton = getElement('bookings-prev');
+    const nextButton = getElement('bookings-next');
+
+    paginationEl.hidden = payload.totalItems === 0;
+    statusEl.textContent = `Page ${payload.page} of ${payload.totalPages}`;
+    prevButton.disabled = payload.page <= 1;
+    nextButton.disabled = payload.page >= payload.totalPages;
+};
+const FILTER_NAMES = ['ticketClass', 'dateFrom', 'dateTo'];
+
+const hasActiveFilters = () => {
+    return FILTER_NAMES.some((name) => currentFilters[name] !== '');
+};
+
+const fetchBookingsPage = (page) => {
+    const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(PAGE_SIZE)
+    });
+
+    FILTER_NAMES.forEach((name) => {
+        if (currentFilters[name] !== '') {
+            params.set(name, currentFilters[name]);
+        }
+    });
+
+    return requestJson(`/api/bookings?${params.toString()}`);
+};
+
+const loadBookings = async (page = currentPage, { usePush = false } = {}) => {
+    let payload = await fetchBookingsPage(page);
+    const lastPage = Math.max(payload.totalPages, 1);
+
+    if (payload.page > lastPage) {
+        payload = await fetchBookingsPage(lastPage);
+    }
+
+    currentPage = payload.page;
+    renderBookings(payload.items);
+    updatePagination(payload);
+    setUrlState(currentPage, usePush);
+    getElement('bookings-error').hidden = true;
+};
+const goToPage = async (page, usePush = true) => {
+    if (isPageLoading) {
+        return false;
+    }
+
+    isPageLoading = true;
+    clearMessage();
+
+    try {
+        await loadBookings(page, { usePush });
+
+        return true;
+    } catch (error) {
+        showMessage(error.message, true);
+
+        return false;
+    } finally {
+        isPageLoading = false;
+    }
+};
+
+const fillFilterForm = () => {
+    getElement('filter-ticket-class').value = currentFilters.ticketClass;
+    getElement('filter-date-from').value = currentFilters.dateFrom;
+    getElement('filter-date-to').value = currentFilters.dateTo;
+};
+
+const readFilterForm = () => {
+    return {
+        ticketClass: getElement('filter-ticket-class').value,
+        dateFrom: getElement('filter-date-from').value,
+        dateTo: getElement('filter-date-to').value
+    };
+};
+
+const handleFilterSubmit = async (event) => {
+    event.preventDefault();
+
+    const newFilters = readFilterForm();
+
+    if (
+        newFilters.dateFrom !== ''
+        && newFilters.dateTo !== ''
+        && newFilters.dateFrom > newFilters.dateTo
+    ) {
+        showMessage('The From date must not be after the To date.', true);
+
+        return;
+    }
+
+    const previousFilters = currentFilters;
+
+    currentFilters = newFilters;
+
+    const loaded = await goToPage(1);
+    if (!loaded) {
+        currentFilters = previousFilters;
+    }
+};
+
+const handleFilterClear = async () => {
+    currentFilters = { ticketClass: '', dateFrom: '', dateTo: '' };
+    fillFilterForm();
+
+    await goToPage(1);
+};
 // Edit form
 
 const buildPassengerFieldset = (passenger, index) => {
@@ -364,12 +511,27 @@ const hookBookingsAdmin = async () => {
 
     listEl.addEventListener('click', handleListClick);
     listEl.addEventListener('submit', handleListSubmit);
+        getElement('bookings-filters').addEventListener('submit', handleFilterSubmit);
+    getElement('filter-clear').addEventListener('click', handleFilterClear);
+        getElement('bookings-prev').addEventListener('click', () => {
+        goToPage(currentPage - 1);
+    });
 
+    getElement('bookings-next').addEventListener('click', () => {
+        goToPage(currentPage + 1);
+    });
+            window.addEventListener('popstate', () => {
+        currentFilters = getFiltersFromUrl();
+        fillFilterForm();
+        goToPage(getPageFromUrl(), false);
+    });
     try {
-        await loadBookings();
+        currentFilters = getFiltersFromUrl();
+        fillFilterForm();
+        await loadBookings(getPageFromUrl());
     } catch (error) {
         errorEl.hidden = false;
-        errorEl.textContent = 'Unable to load bookings right now. Please try again in a moment.';
+             errorEl.textContent = `Unable to load bookings: ${error.message}`;
     } finally {
         loadingEl.hidden = true;
     }
