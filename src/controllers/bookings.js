@@ -1,22 +1,59 @@
-
 import { getDb } from '../db/connect.js';
 import { generateConfirmationCode } from '../includes/helpers.js';
 
 import {
     createBooking,
+    deleteBooking,
     getAllBookings as findAllBookings,
     getBookingById,
+    getBookingsByPassengerEmail as findBookingsByPassengerEmail,
+    getScheduleDays,
+    updateBooking,
 } from '../models/bookings.js';
 
 import {
-    getTicketClassesForDay
+    getTicketClassesForDay,
 } from '../models/ticket-classes.js';
+
+// Access helpers
+
+const isAdmin = (user) => {
+    return user?.role === 'admin';
+};
+
+const isPassengerOnBooking = (booking, user) => {
+    if (!user?.email) {
+        return false;
+    }
+
+    const userEmail = user.email.toLowerCase();
+
+    return (booking.passengers ?? []).some((passenger) => {
+        return passenger.email?.toLowerCase() === userEmail;
+    });
+};
+
+const canManageBooking = (booking, user) => {
+    return isAdmin(user) || isPassengerOnBooking(booking, user);
+};
+
+const findBookingsForUser = async (user) => {
+    if (isAdmin(user)) {
+        return findAllBookings();
+    }
+
+    if (!user?.email) {
+        return [];
+    }
+
+    return findBookingsByPassengerEmail(user.email);
+};
 
 // API Controllers
 
 const getAllBookings = async (req, res) => {
     try {
-        const bookings = await findAllBookings();
+        const bookings = await findBookingsForUser(req.user);
 
         return res.status(200).json(bookings);
     } catch (error) {
@@ -24,6 +61,121 @@ const getAllBookings = async (req, res) => {
 
         return res.status(500).json({
             message: 'An error occurred while retrieving bookings.',
+        });
+    }
+};
+
+const updateBookingHandler = async (req, res) => {
+    const requestedId = req.params.id;
+
+    try {
+        const existingBooking = await getBookingById(requestedId);
+
+        if (!existingBooking) {
+            return res.status(404).json({
+                message: 'Booking not found.',
+            });
+        }
+
+        if (!canManageBooking(existingBooking, req.user)) {
+            return res.status(403).json({
+                message: 'You do not have permission to change this booking.',
+            });
+        }
+
+        const { ticketClass, selectedDay, passengers } = req.body ?? {};
+
+        if (
+            typeof ticketClass !== 'string'
+            || typeof selectedDay !== 'string'
+            || !Array.isArray(passengers)
+            || passengers.length < 1
+            || passengers.length > 8
+        ) {
+            return res.status(400).json({
+                message: 'Missing or invalid booking fields.',
+            });
+        }
+
+        const normalizedClass = ticketClass.trim().toLowerCase();
+        const normalizedDay = selectedDay.trim().toLowerCase();
+
+        const scheduleDays = await getScheduleDays(
+            existingBooking.scheduleId
+        );
+
+        if (!scheduleDays.includes(normalizedDay)) {
+            return res.status(400).json({
+                message: `Selected day must be one of this schedule's operating days: ${scheduleDays.join(', ')}.`,
+            });
+        }
+
+        const ticketClasses = await getTicketClassesForDay(normalizedDay);
+
+        const selectedTicket = ticketClasses.find((ticket) => {
+            return ticket.class === normalizedClass && ticket.available;
+        });
+
+        if (!selectedTicket) {
+            return res.status(400).json({
+                message: 'The selected ticket class is not available on this day.',
+            });
+        }
+
+        const updatedBooking = await updateBooking(requestedId, {
+            ticketClass: normalizedClass,
+            selectedDay: normalizedDay,
+            passengers,
+        });
+
+        if (!updatedBooking) {
+            return res.status(404).json({
+                message: 'Booking not found.',
+            });
+        }
+
+        return res.status(200).json(updatedBooking);
+    } catch (error) {
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                message: 'Missing or invalid booking fields.',
+            });
+        }
+
+        console.error('Error updating booking:', error);
+
+        return res.status(500).json({
+            message: 'An error occurred while updating the booking.',
+        });
+    }
+};
+
+const deleteBookingHandler = async (req, res) => {
+    const requestedId = req.params.id;
+
+    try {
+        const existingBooking = await getBookingById(requestedId);
+
+        if (!existingBooking) {
+            return res.status(404).json({
+                message: 'Booking not found.',
+            });
+        }
+
+        if (!canManageBooking(existingBooking, req.user)) {
+            return res.status(403).json({
+                message: 'You do not have permission to change this booking.',
+            });
+        }
+
+        await deleteBooking(requestedId);
+
+        return res.status(204).send();
+    } catch (error) {
+        console.error('Error deleting booking:', error);
+
+        return res.status(500).json({
+            message: 'An error occurred while deleting the booking.',
         });
     }
 };
@@ -36,23 +188,29 @@ const bookingPage = async (req, res, next) => {
         const db = getDb();
 
         const schedule = await db.collection('schedules').findOne({
-            id: Number(scheduleId)
+            id: Number(scheduleId),
         });
 
         if (!schedule) {
-            return res.status(404).send('Schedule not found');
+            const error = new Error('Schedule not found');
+            error.status = 404;
+            return next(error);
         }
 
         const trip = await db.collection('trips').findOne({
-            id: schedule.tripId
+            id: schedule.tripId,
         });
 
         if (!trip) {
-            return res.status(404).send('Trip not found');
+            const error = new Error('Trip not found');
+            error.status = 404;
+            return next(error);
         }
 
-        if (!Array.isArray(schedule.daysOfWeek) ||
-            schedule.daysOfWeek.length === 0) {
+        if (
+            !Array.isArray(schedule.daysOfWeek)
+            || schedule.daysOfWeek.length === 0
+        ) {
             return res.status(400).send('No operating days available');
         }
 
@@ -69,16 +227,15 @@ const bookingPage = async (req, res, next) => {
             pricePerKm: ticketClass.pricePerKm,
             amenities: ticketClass.amenities,
             description: ticketClass.description,
-            available: ticketClass.available
+            available: ticketClass.available,
         }));
 
         return res.render('trips/book', {
             title: 'Book Trip',
             schedule,
             ticketOptions,
-            distance: trip.distance
+            distance: trip.distance,
         });
-
     } catch (error) {
         console.error('Error loading booking page:', error);
         return next(error);
@@ -93,41 +250,51 @@ const processBookingRequest = async (req, res, next) => {
             scheduleId,
             ticketClass,
             selectedDay,
-            passengers
-        } = req.body;
+            passengers,
+        } = req.body ?? {};
 
         // Validate required fields
-        if (!scheduleId || !ticketClass || !selectedDay) {
+
+        if (
+            !scheduleId
+            || typeof ticketClass !== 'string'
+            || typeof selectedDay !== 'string'
+        ) {
             return res.status(400).send(
                 'Please complete all required booking fields.'
             );
         }
 
         // Validate schedule ID
+
         const parsedScheduleId = Number(scheduleId);
 
-        if (!Number.isInteger(parsedScheduleId) || parsedScheduleId <= 0) {
+        if (
+            !Number.isInteger(parsedScheduleId)
+            || parsedScheduleId <= 0
+        ) {
             return res.status(400).send('Invalid schedule ID.');
         }
 
         const db = getDb();
 
-        // Find schedule
         const schedule = await db.collection('schedules').findOne({
-            id: parsedScheduleId
+            id: parsedScheduleId,
         });
 
         if (!schedule) {
             return res.status(404).send('Schedule not found.');
         }
 
-        // Validate selected day
-        const normalizedDay = String(selectedDay)
-            .trim()
-            .toLowerCase();
+        // Validate selected operating day
 
-        const scheduleDays = (schedule.daysOfWeek || [])
-            .map(day => String(day).trim().toLowerCase());
+        const normalizedDay = selectedDay.trim().toLowerCase();
+
+        const scheduleDays = Array.isArray(schedule.daysOfWeek)
+            ? schedule.daysOfWeek.map((day) =>
+                String(day).trim().toLowerCase()
+            )
+            : [];
 
         if (!scheduleDays.includes(normalizedDay)) {
             return res.status(400).send(
@@ -136,13 +303,14 @@ const processBookingRequest = async (req, res, next) => {
         }
 
         // Validate ticket class availability
+
+        const normalizedClass = ticketClass.trim().toLowerCase();
+
         const ticketClasses = await getTicketClassesForDay(normalizedDay);
 
-        const selectedTicket = ticketClasses.find(
-            ticket =>
-                ticket.class === String(ticketClass).trim().toLowerCase()
-                && ticket.available
-        );
+        const selectedTicket = ticketClasses.find((ticket) => {
+            return ticket.class === normalizedClass && ticket.available;
+        });
 
         if (!selectedTicket) {
             return res.status(400).send(
@@ -151,27 +319,32 @@ const processBookingRequest = async (req, res, next) => {
         }
 
         // Validate passengers
-        if (!Array.isArray(passengers) ||
-            passengers.length < 1 ||
-            passengers.length > 8) {
+
+        if (
+            !Array.isArray(passengers)
+            || passengers.length < 1
+            || passengers.length > 8
+        ) {
             return res.status(400).send(
                 'A booking must have between 1 and 8 passengers.'
             );
         }
 
-        const validatedPassengers = passengers.map(passenger => ({
+        const validatedPassengers = passengers.map((passenger) => ({
             firstName: String(passenger.firstName || '').trim(),
             lastName: String(passenger.lastName || '').trim(),
             email: String(passenger.email || '').trim(),
-            phone: String(passenger.phone || '').trim()
+            phone: String(passenger.phone || '').trim(),
         }));
 
-        const invalidPassenger = validatedPassengers.some(passenger =>
-            !passenger.firstName ||
-            !passenger.lastName ||
-            !passenger.email ||
-            !passenger.phone
-        );
+        const invalidPassenger = validatedPassengers.some((passenger) => {
+            return (
+                !passenger.firstName
+                || !passenger.lastName
+                || !passenger.email
+                || !passenger.phone
+            );
+        });
 
         if (invalidPassenger) {
             return res.status(400).send(
@@ -179,24 +352,35 @@ const processBookingRequest = async (req, res, next) => {
             );
         }
 
-        // Generate confirmation code
+        // Validate associated trip
+
+        const trip = await db.collection('trips').findOne({
+            id: schedule.tripId,
+        });
+
+        if (!trip) {
+            return res.status(404).send('Trip not found.');
+        }
+
+        // Create booking with authenticated user
+
         const confirmationCode = generateConfirmationCode();
 
-        // Save booking in MongoDB
         await createBooking({
             id: confirmationCode,
+            userId: req.user.id,
             scheduleId: parsedScheduleId,
             tripId: schedule.tripId,
             ticketClass: selectedTicket.class,
             selectedDay: normalizedDay,
-            passengers: validatedPassengers
+            passengers: validatedPassengers,
         });
 
         // Redirect to confirmation page
+
         return res.redirect(
             `/trips/confirmation/${confirmationCode}`
         );
-
     } catch (error) {
         console.error('Error processing booking:', error);
         return next(error);
@@ -208,13 +392,22 @@ const processBookingRequest = async (req, res, next) => {
 const bookingConfirmationPage = async (req, res, next) => {
     try {
         const { confirmationId } = req.params;
+
         const booking = await getBookingById(confirmationId);
 
         if (!booking) {
             const notFoundError = new Error('Booking not found');
             notFoundError.status = 404;
-
             return next(notFoundError);
+        }
+
+        const isOwner = String(booking.userId) === String(req.user.id);
+        const admin = isAdmin(req.user);
+
+        if (!isOwner && !admin) {
+            return res.status(403).render('errors/403', {
+                title: 'Access Denied',
+            });
         }
 
         return res.render('trips/confirm', {
@@ -229,13 +422,21 @@ const bookingConfirmationPage = async (req, res, next) => {
 // Admin page
 
 const bookingsAdminPage = (req, res) => {
+    const admin = isAdmin(req.user);
+
     return res.render('bookings', {
-        title: 'Bookings Admin',
+        title: admin ? 'Bookings Admin' : 'My Bookings',
+        heading: admin ? 'Bookings Admin' : 'My Bookings',
+        description: admin
+            ? 'Every booking made on the Kizuna Rail network.'
+            : 'The bookings where you are listed as a passenger.',
     });
 };
 
 export {
     getAllBookings,
+    updateBookingHandler,
+    deleteBookingHandler,
     bookingPage,
     processBookingRequest,
     bookingConfirmationPage,
