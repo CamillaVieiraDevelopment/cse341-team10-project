@@ -13,11 +13,10 @@ export async function getBookingById(id) {
     return booking.findOne({ id }).lean();
 }
 
-export async function getBookingsByPassengerEmail(email) {
+export async function getBookingsByUserId(userId) {
     return booking
-        .find({
-            'passengers.email': email.toLowerCase().trim(),
-        })
+        .find({ userId: String(userId) })
+        .select('id tripId scheduleId selectedDay ticketClass -_id')
         .sort({ createdAt: -1 })
         .lean();
 }

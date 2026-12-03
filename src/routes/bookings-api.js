@@ -80,7 +80,7 @@ const router = Router();
  * /api/bookings/mine:
  *   get:
  *     summary: Retrieve bookings associated with the logged-in user
- *     description: Returns bookings where the authenticated user's email matches a passenger's email.
+ *     description: Returns only the authenticated user's bookings, with limited booking fields and without passenger personal information.
  *     tags: [Bookings]
  *     security:
  *       - sessionAuth: []
