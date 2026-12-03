@@ -3,7 +3,7 @@
 <section class="trains-hero">
     <h1>Learn about our Trains</h1>
     <p>
-        Explore the physical trains that power scenic the trips across the Kizuna Rail network.
+        Explore the physical trains that power scenic trips across the Kizuna Rail network.
     </p>
 </section>
 
@@ -51,6 +51,22 @@
             </p>
         </article>
     </template>
+
+    <nav class="trains-pagination" aria-label="Train pages">
+        <button id="trains-previous" type="button" disabled>
+            Previous
+        </button>
+
+        <span id="trains-page-info" aria-live="polite">
+            Page 1 of 1
+        </span>
+
+        <button id="trains-next" type="button" disabled>
+            Next
+        </button>
+    </nav>
 </section>
+
+<script src="/js/trains.js" defer></script>
 
 <%- include('./partials/footer') %>
