@@ -8,6 +8,7 @@ import {
     getBookingById,
     getBookingsByPassengerEmail as findBookingsByPassengerEmail,
     getScheduleDays,
+    getTicketClassCodes,
     updateBooking,
 } from '../models/bookings.js';
 
@@ -99,6 +100,15 @@ const updateBookingHandler = async (req, res) => {
 
         const normalizedClass = ticketClass.trim().toLowerCase();
         const normalizedDay = selectedDay.trim().toLowerCase();
+
+        // Validate that the ticket class exists
+        const validClasses = await getTicketClassCodes();
+
+        if (!validClasses.includes(normalizedClass)) {
+            return res.status(400).json({
+                message: `Ticket Class must be one of: ${validClasses.join(', ')}.`,
+            });
+        }
 
         const scheduleDays = await getScheduleDays(
             existingBooking.scheduleId
