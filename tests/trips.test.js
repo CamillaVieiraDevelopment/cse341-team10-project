@@ -26,6 +26,28 @@ describe('GET /api/trips', () => {
         );
     });
 
+    test('returns seeded trips with their important fields', async () => {
+        const response = await request(app).get('/api/trips');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    id: 'alpine-panorama',
+                    name: 'Alpine Panorama Express',
+                    region: 'central',
+                    startStation: 'nagoya',
+                    endStation: 'toyama',
+                    bestSeason: 'autumn',
+                    distance: 180,
+                    highlights: expect.arrayContaining([
+                        'Mount Tateyama views'
+                    ])
+                })
+            ])
+        );
+    });
+
     test('returns the requested number of trips per page', async () => {
         const response = await request(app)
             .get('/api/trips?page=1&limit=2');
@@ -89,14 +111,19 @@ describe('GET /api/trips', () => {
 });
 
 describe('GET /api/trips/:id', () => {
-    test('returns a specific trip by id', async () => {
+    test('returns a specific seeded trip by ID', async () => {
         const response = await request(app)
             .get('/api/trips/alpine-panorama');
 
         expect(response.status).toBe(200);
         expect(response.body).toEqual(
             expect.objectContaining({
-                id: 'alpine-panorama'
+                id: 'alpine-panorama',
+                name: 'Alpine Panorama Express',
+                description: expect.any(String),
+                region: 'central',
+                bestSeason: 'autumn',
+                operatingMonths: expect.any(Array)
             })
         );
     });
