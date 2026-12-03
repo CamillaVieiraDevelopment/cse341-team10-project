@@ -4,7 +4,11 @@ import {
     getAllTripsHandler,
     getTripByIdHandler,
     getTripSchedulesHandler,
+    createTripHandler,
+    updateTripHandler,
+    deleteTripHandler
 } from '../controllers/trips.js';
+import { requireApiRole } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -122,5 +126,108 @@ router.get('/:id/schedules', getTripSchedulesHandler);
  *         description: Internal server error.
  */
 router.get('/:id', getTripByIdHandler);
+
+/**
+ * @swagger
+ * /api/trips:
+ *   post:
+ *     summary: Create a new trip
+ *     description: Creates a train trip. Requires admin authorization.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Trip'
+ *     responses:
+ *       201:
+ *         description: Trip created successfully.
+ *       400:
+ *         description: Invalid trip data.
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: Admin authorization required.
+ *       409:
+ *         description: A trip with this ID already exists.
+ *       500:
+ *         description: Internal server error.
+ */
+router.post('/', requireApiRole('admin'), createTripHandler);
+
+/**
+ * @swagger
+ * /api/trips/{id}:
+ *   put:
+ *     summary: Update an existing trip
+ *     description: Updates the information of a train trip. Requires admin authorization.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Unique identifier of the trip.
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       200:
+ *         description: Trip updated successfully.
+ *       400:
+ *         description: Invalid trip data.
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: Admin authorization required.
+ *       404:
+ *         description: Trip not found.
+ *       500:
+ *         description: Internal server error.
+ */
+router.put('/:id', requireApiRole('admin'), updateTripHandler);
+
+/**
+ * @swagger
+ * /api/trips/{id}:
+ *   delete:
+ *     summary: Delete an existing trip
+ *     description: Deletes a trip if it has no associated schedules or bookings. Requires admin authorization.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: Unique identifier of the trip.
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       200:
+ *         description: Trip deleted successfully.
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: Admin authorization required.
+ *       404:
+ *         description: Trip not found.
+ *       409:
+ *         description: Trip has associated schedules or bookings.
+ *       500:
+ *         description: Internal server error.
+ */
+router.delete('/:id', requireApiRole('admin'), deleteTripHandler);
 
 export default router;
