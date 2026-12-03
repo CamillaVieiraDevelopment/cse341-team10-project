@@ -1,4 +1,3 @@
-
 import { describe, expect, test } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
@@ -37,6 +36,23 @@ describe('GET /api/trips', () => {
             expect.objectContaining({
                 currentPage: 1,
                 pageSize: 2
+            })
+        );
+    });
+
+    test('returns fewer trips on the last page when fewer results remain', async () => {
+        const response = await request(app)
+            .get('/api/trips?page=2&limit=4');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(2);
+
+        expect(response.body.pagination).toEqual(
+            expect.objectContaining({
+                currentPage: 2,
+                pageSize: 4,
+                totalItems: 6,
+                totalPages: 2
             })
         );
     });
@@ -85,6 +101,102 @@ describe('GET /api/trips', () => {
 
         expect(response.status).toBe(400);
         expect(response.body).toHaveProperty('message');
+    });
+
+    // Filtering tests
+
+    test('filters trips by region', async () => {
+        const response = await request(app)
+            .get('/api/trips?region=central');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(2);
+
+        expect(response.body.trips.every(
+            (trip) => trip.region === 'central'
+        )).toBe(true);
+
+        expect(response.body.pagination.totalItems).toBe(2);
+    });
+
+    test('filters trips by best season', async () => {
+        const response = await request(app)
+            .get('/api/trips?season=autumn');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(3);
+
+        expect(response.body.trips.every(
+            (trip) => trip.bestSeason === 'autumn'
+        )).toBe(true);
+
+        expect(response.body.pagination.totalItems).toBe(3);
+    });
+
+    test('searches trips by keyword without case sensitivity', async () => {
+        const response = await request(app)
+            .get('/api/trips?keyword=mount tateyama');
+
+        expect(response.status).toBe(200);
+
+        expect(response.body.trips.map((trip) => trip.id))
+            .toContain('alpine-panorama');
+
+        expect(response.body.pagination.totalItems).toBeGreaterThan(0);
+    });
+
+    test('combines region, season, and keyword filters', async () => {
+        const response = await request(app)
+            .get('/api/trips?region=central&season=autumn&keyword=Kurobe');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(1);
+
+        expect(response.body.trips[0]).toEqual(
+            expect.objectContaining({
+                id: 'gorge-explorer',
+                region: 'central',
+                bestSeason: 'autumn'
+            })
+        );
+
+        expect(response.body.pagination.totalItems).toBe(1);
+    });
+
+    test('returns an empty array when no trips match the filter', async () => {
+        const response = await request(app)
+            .get('/api/trips?region=nonexistent-region');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toEqual([]);
+
+        expect(response.body.pagination).toEqual(
+            expect.objectContaining({
+                currentPage: 1,
+                pageSize: 10,
+                totalItems: 0,
+                totalPages: 0
+            })
+        );
+    });
+
+    test('applies pagination after filtering trips', async () => {
+        const response = await request(app)
+            .get('/api/trips?region=central&page=2&limit=1');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(1);
+
+        expect(response.body.trips[0].id).toBe('gorge-explorer');
+
+        expect(response.body.pagination).toEqual(
+            expect.objectContaining({
+                currentPage: 2,
+                pageSize: 1,
+                totalItems: 2,
+                totalPages: 2
+            })
+        );
     });
 });
 
