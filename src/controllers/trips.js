@@ -6,7 +6,13 @@ import { getDb } from '../db/connect.js';
 
 const getAllTripsHandler = async (req, res) => {
     try {
-        const { page = '1', limit = '10' } = req.query;
+        const {
+            page = '1',
+            limit = '10',
+            region,
+            season,
+            keyword
+        } = req.query;
 
         const isValidPositiveInteger = (value) =>
             typeof value === 'string' &&
@@ -29,9 +35,22 @@ const getAllTripsHandler = async (req, res) => {
             });
         }
 
+        const filters = { region, season, keyword };
+
+        for (const [name, value] of Object.entries(filters)) {
+            if (value !== undefined && typeof value !== 'string') {
+                return res.status(400).json({
+                    message: `${name} must be a string.`
+                });
+            }
+        }
+
         const result = await getAllTrips({
             page: currentPage,
-            limit: pageSize
+            limit: pageSize,
+            region: region?.trim(),
+            season: season?.trim(),
+            keyword: keyword?.trim()
         });
 
         return res.status(200).json(result);
