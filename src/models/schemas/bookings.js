@@ -43,10 +43,22 @@ const bookingSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    pricePerTicket: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    totalPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
     passengers: {
       type: [passengerSchema],
+      required: true,
       validate: {
-        validator: (passengers) => passengers.length >= 1 && passengers.length <= 8,
+        validator: (passengers) =>
+          passengers.length >= 1 && passengers.length <= 8,
         message: "A booking needs between 1 and 8 passengers.",
       },
     },
@@ -56,6 +68,6 @@ const bookingSchema = new mongoose.Schema(
   }
 );
 
-const booking = mongoose.model("Booking", bookingSchema);
+const Booking = mongoose.model("Booking", bookingSchema);
 
-export default booking;
+export default Booking;
