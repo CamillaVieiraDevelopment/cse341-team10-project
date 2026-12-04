@@ -1,44 +1,43 @@
-
-import { Router } from 'express';
-import { homePage, aboutPage, testErrorPage } from './index.js';
-import { trainsPage } from './trains.js';
-import railTripsRouter from './trips.js';
-import { bookingsAdminPage } from '../controllers/bookings.js';
-import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
+import { Router } from "express";
+import { homePage, aboutPage, testErrorPage } from "./index.js";
+import { trainsPage } from "./trains.js";
+import railTripsRouter from "./trips.js";
+import { bookingsAdminPage } from "../controllers/bookings.js";
+import { requirePageRole } from "../middleware/auth.js";
 
 const router = Router();
 
 // Home page
-router.get('/', homePage);
+router.get("/", homePage);
 
 // Protected admin dashboard
 router.get(
-    '/admin',
-    requirePageRole('admin'),
-    (req, res) => {
-        return res.render('admin-dashboard', {
-            title: 'Admin Dashboard',
-        });
-    }
+  "/admin",
+  requirePageRole("admin"),
+  (req, res) => {
+    return res.render("admin-dashboard", {
+      title: "Admin Dashboard",
+    });
+  }
 );
 
 // About page
-router.get('/about', aboutPage);
+router.get("/about", aboutPage);
 
 // Trains page
-router.get('/trains', trainsPage);
+router.get("/trains", trainsPage);
 
 // Trips pages
-router.use('/trips', railTripsRouter);
+router.use("/trips", railTripsRouter);
 
-// Bookings admin page
+// Bookings admin page - administrators only
 router.get(
-    '/bookings-admin',
-    requirePageLogin,
-    bookingsAdminPage
+  "/bookings-admin",
+  requirePageRole("admin"),
+  bookingsAdminPage
 );
 
 // Test 500 error page
-router.get('/500', testErrorPage);
+router.get("/500", testErrorPage);
 
 export default router;

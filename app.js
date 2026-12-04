@@ -51,8 +51,14 @@ app.use(session({
 
 app.use(globalMiddleware);
 
+// Swagger JSON specification
+app.get('/api-docs/swagger.json', (req, res) => {
+    return res.json(swaggerSpec);
+});
+
 // Swagger API documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
 app.use('/', routes);
 
 // Catch requests that did not match a route.
