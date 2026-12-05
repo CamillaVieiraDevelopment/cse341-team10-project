@@ -34,9 +34,51 @@ const verifyPassword = async (password, passwordHash) => {
     return bcrypt.compare(password, passwordHash);
 };
 
+const getAllUsers = async () => {
+    return User.find({})
+        .select('-passwordHash')
+        .populate('role')
+        .sort({ name: 1 })
+        .lean();
+};
+
+const getUserById = async (id) => {
+    return User.findById(id)
+        .select('-passwordHash')
+        .populate('role')
+        .lean();
+};
+
+const updateUser = async (id, updates) => {
+    const updateData = { ...updates };
+
+    if (updateData.password) {
+        updateData.passwordHash = await bcrypt.hash(updateData.password, 12);
+        delete updateData.password;
+    }
+
+    return User.findByIdAndUpdate(id, updateData, {
+        returnDocument: 'after',
+        runValidators: true,
+    })
+        .select('-passwordHash')
+        .populate('role')
+        .lean();
+};
+
+const deleteUser = async (id) => {
+    return User.findByIdAndDelete(id)
+        .select('_id')
+        .lean();
+};
+
 export {
     createUser,
     findUserByEmail,
     findUserByUsername,
     verifyPassword,
+    getAllUsers,
+    getUserById,
+    updateUser,
+    deleteUser,
 };
