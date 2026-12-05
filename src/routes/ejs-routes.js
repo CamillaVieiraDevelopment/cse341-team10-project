@@ -3,7 +3,7 @@ import { homePage, aboutPage, testErrorPage } from "./index.js";
 import { trainsPage } from "./trains.js";
 import railTripsRouter from "./trips.js";
 import { bookingsAdminPage } from "../controllers/bookings.js";
-import { requirePageRole } from "../middleware/auth.js";
+import { requirePageRole, requirePageLogin} from "../middleware/auth.js";
 
 const router = Router();
 
@@ -17,6 +17,18 @@ router.get(
   (req, res) => {
     return res.render("admin-dashboard", {
       title: "Admin Dashboard",
+    });
+  }
+);
+
+// Protected User Admin Page
+router.get(
+  "/users-admin",
+  requirePageLogin,
+  (req, res) => {
+    return res.render("users-admin", {
+      title: "User Admin",
+      currentUser: req.user,
     });
   }
 );
