@@ -39,6 +39,20 @@ router.use(requireApiLogin);
  *           maximum: 50
  *           default: 10
  *         description: The number of users per page.
+ *       - in: query
+ *         name: role
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [admin, customer]
+ *         description: Filter users by role. Administrators only.
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Search users by name, username, or email. Administrators only.
  *     responses:
  *       200:
  *         description: Users and pagination metadata.

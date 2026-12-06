@@ -10,7 +10,27 @@
     class="users-admin-catalog"
     data-current-user-id="<%= currentUser.id %>"
     data-current-user-role="<%= currentUser.role %>"
->
+    <% if (currentUser.role === 'admin') { %>
+        <div class="users-admin-filters">
+            <div>
+                <label for="users-search">Search users</label>
+                <input
+                    type="search"
+                    id="users-search"
+                    placeholder="Search name, username, or email"
+                >
+            </div>
+
+            <div>
+                <label for="users-role-filter">Filter by role</label>
+                <select id="users-role-filter">
+                    <option value="">All roles</option>
+                    <option value="admin">Admin</option>
+                    <option value="customer">Customer</option>
+                </select>
+            </div>
+        </div>
+    <% } %>
     <div class="users-state" id="users-loading">
         Loading users...
     </div>

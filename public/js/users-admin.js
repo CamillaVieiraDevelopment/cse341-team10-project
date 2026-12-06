@@ -7,7 +7,6 @@ const pageSize = 10;
 const getElement = (id) => {
     return document.getElementById(id);
 };
-
 // Get the logged-in user's information from the EJS page.
 const catalogEl = document.querySelector('.users-admin-catalog');
 const currentUserId = catalogEl?.dataset.currentUserId;
@@ -123,10 +122,27 @@ const updatePagination = (pagination) => {
     nextButton.disabled = currentPage >= totalPages;
 };
 
+
 // Load users from the API.
 const loadUsers = async () => {
+    const search = getElement('users-search')?.value.trim() || '';
+    const role = getElement('users-role-filter')?.value || '';
+
+    const params = new URLSearchParams({
+        page: String(currentPage),
+        limit: String(pageSize),
+    });
+
+    if (search) {
+        params.set('search', search);
+    }
+
+    if (role) {
+        params.set('role', role);
+    }
+
     const payload = await requestJson(
-        `/api/users?page=${currentPage}&limit=${pageSize}`
+        `/api/users?${params.toString()}`
     );
 
     const users = payload.users || [];
@@ -134,6 +150,7 @@ const loadUsers = async () => {
     renderUsers(users);
     updatePagination(payload.pagination);
 };
+
 
 // Build an input field for the edit form.
 const buildUserField = (name, labelText, value, type = 'text') => {
@@ -376,20 +393,36 @@ const hookUsersAdmin = async () => {
     listEl.addEventListener('click', handleListClick);
     listEl.addEventListener('submit', handleListSubmit);
 
-    const previousButton = getElement('users-previous');
+        const previousButton = getElement('users-previous');
     const nextButton = getElement('users-next');
+    const searchInput = getElement('users-search');
+    const roleFilter = getElement('users-role-filter');
+
+    const reloadFilteredUsers = async () => {
+        currentPage = 1;
+
+        try {
+            await loadUsers();
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+    };
+
+    searchInput?.addEventListener('input', reloadFilteredUsers);
+    roleFilter?.addEventListener('change', reloadFilteredUsers);
 
     previousButton?.addEventListener('click', async () => {
-    if (currentPage > 1) {
-        currentPage--;
-        await loadUsers();
-    }
-});
+        if (currentPage > 1) {
+            currentPage--;
+            await loadUsers();
+        }
+    });
 
-nextButton?.addEventListener('click', async () => {
-    currentPage++;
-    await loadUsers();
-});
+    nextButton?.addEventListener('click', async () => {
+        currentPage++;
+        await loadUsers();
+    });
+
 
     try {
         await loadUsers();

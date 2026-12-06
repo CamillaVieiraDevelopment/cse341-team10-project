@@ -7,7 +7,12 @@ import {
 
 const getUsers = async (req, res, next) => {
     try {
-        const { page = '1', limit = '10' } = req.query;
+        const {
+            page = '1',
+            limit = '10',
+            role,
+            search,
+        } = req.query;
 
         const isValidPositiveInteger = (value) =>
             typeof value === 'string' &&
@@ -26,6 +31,28 @@ const getUsers = async (req, res, next) => {
 
         const currentPage = Number(page);
         const pageSize = Number(limit);
+        if (
+            search !== undefined &&
+            (
+                typeof search !== 'string' ||
+                search.length > 100
+            )
+        ) {
+            return res.status(400).json({
+                message: 'Search must be text and cannot exceed 100 characters.',
+            });
+        }
+        if (
+            role &&
+            (
+                typeof role !== 'string' ||
+                !['admin', 'customer'].includes(role)
+            )
+        ) {
+            return res.status(400).json({
+                message: 'Role must be either admin or customer.',
+            });
+        }
 
         if (pageSize > 50) {
             return res.status(400).json({
@@ -37,6 +64,8 @@ const getUsers = async (req, res, next) => {
             const result = await getAllUsers({
                 page: currentPage,
                 limit: pageSize,
+                role,
+                search: search?.trim(),
             });
 
             return res.status(200).json(result);

@@ -139,7 +139,64 @@ describe('GET /api/users', () => {
         expect(usernames).toEqual(['admin', 'jane', 'stranger']);
     });
 
-    test('rejects invalid pagination values', async () => {
+        test('filters users by role', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?role=customer');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(2);
+
+        response.body.users.forEach((user) => {
+            expect(user.role.name).toBe('customer');
+        });
+
+        expect(response.body.pagination.totalItems).toBe(2);
+    });
+
+        test('searches users by name', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?search=jane');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].name).toBe('Jane Tester');
+        expect(response.body.pagination.totalItems).toBe(1);
+    });
+
+        test('searches users by username', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?search=jane');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].username).toBe('jane');
+    });
+
+        test('searches users by email', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?search=jane@example.com');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0].email).toBe('jane@example.com');
+    });
+
+        test('combines role filtering with pagination', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?role=customer&page=1&limit=1');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 1,
+            totalItems: 2,
+            totalPages: 2,
+        });
+    });
+
+        test('rejects invalid pagination values', async () => {
         const invalidPage = await request(buildApp(adminUser))
             .get('/api/users?page=0');
 
