@@ -1,6 +1,9 @@
 
 const usersById = new Map();
 
+let currentPage = 1;
+const pageSize = 10;
+
 const getElement = (id) => {
     return document.getElementById(id);
 };
@@ -100,12 +103,36 @@ const renderUsers = (users) => {
     emptyEl.hidden = users.length > 0;
 };
 
+// Update the pagination controls.
+const updatePagination = (pagination) => {
+    const paginationEl = getElement('users-pagination');
+    const previousButton = getElement('users-previous');
+    const nextButton = getElement('users-next');
+    const pageInfo = getElement('users-page-info');
+
+    if (!paginationEl || !previousButton || !nextButton || !pageInfo) {
+        return;
+    }
+
+    const { currentPage, totalPages } = pagination;
+
+    paginationEl.hidden = totalPages <= 1;
+    pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+
+    previousButton.disabled = currentPage <= 1;
+    nextButton.disabled = currentPage >= totalPages;
+};
+
 // Load users from the API.
 const loadUsers = async () => {
-    const payload = await requestJson('/api/users');
+    const payload = await requestJson(
+        `/api/users?page=${currentPage}&limit=${pageSize}`
+    );
+
     const users = payload.users || [];
 
     renderUsers(users);
+    updatePagination(payload.pagination);
 };
 
 // Build an input field for the edit form.
@@ -348,6 +375,21 @@ const hookUsersAdmin = async () => {
     // One listener handles all user cards.
     listEl.addEventListener('click', handleListClick);
     listEl.addEventListener('submit', handleListSubmit);
+
+    const previousButton = getElement('users-previous');
+    const nextButton = getElement('users-next');
+
+    previousButton?.addEventListener('click', async () => {
+    if (currentPage > 1) {
+        currentPage--;
+        await loadUsers();
+    }
+});
+
+nextButton?.addEventListener('click', async () => {
+    currentPage++;
+    await loadUsers();
+});
 
     try {
         await loadUsers();

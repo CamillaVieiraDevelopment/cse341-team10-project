@@ -34,12 +34,30 @@ const verifyPassword = async (password, passwordHash) => {
     return bcrypt.compare(password, passwordHash);
 };
 
-const getAllUsers = async () => {
-    return User.find({})
-        .select('-passwordHash')
-        .populate('role')
-        .sort({ name: 1 })
-        .lean();
+const getAllUsers = async ({ page = 1, limit = 10 } = {}) => {
+    const skip = (page - 1) * limit;
+
+    const [users, totalItems] = await Promise.all([
+        User.find({})
+            .select('-passwordHash')
+            .populate('role')
+            .sort({ username: 1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+
+        User.countDocuments({})
+    ]);
+
+    return {
+        users,
+        pagination: {
+            currentPage: page,
+            pageSize: limit,
+            totalItems,
+            totalPages: Math.ceil(totalItems / limit)
+        }
+    };
 };
 
 const getUserById = async (id) => {
