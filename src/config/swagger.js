@@ -208,7 +208,10 @@ const options = {
                             },
                         },
                         pagination: {
-                            $ref: '#/components/schemas/TrainPagination',
+    $ref: '#/components/schemas/TrainPagination',
+},
+},
+},
 
                 TicketClass: {
                     type: 'object',
@@ -254,6 +257,14 @@ const options = {
                             type: 'boolean',
                         },
                     },
+                },
+            },
+            securitySchemes: {
+                sessionAuth: {
+                    type: 'apiKey',
+                    in: 'cookie',
+                    name: 'connect.sid',
+                    description: 'Express session cookie used for authentication.',
                 },
             },
         },
