@@ -9,6 +9,7 @@ import { trainsApi } from './trains.js';
 import tripsApiRouter from './trips-api.js';
 import bookingsApiRouter from './bookings-api.js';
 import schedulesApiRouter from './schedules-api.js';
+import usersApiRouter from './users-api.js';
 
 const router = Router();
 
@@ -60,5 +61,8 @@ router.use('/schedules', schedulesApiRouter);
 
 // Bookings API
 router.use('/bookings', bookingsApiRouter);
+
+// Users API
+router.use('/users', usersApiRouter);
 
 export default router;
