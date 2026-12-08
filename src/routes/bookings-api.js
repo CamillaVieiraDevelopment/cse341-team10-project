@@ -94,7 +94,7 @@ const router = Router();
  * /api/bookings:
  *   get:
  *     summary: Retrieve a filtered page of bookings
- *     description: Admins receive every booking. Other signed-in users receive only the bookings where one of the passengers has their email. Results can be filtered by ticket class and booking date range, are paginated, and are sorted by booking date, newest first by default. Dates are interpreted in UTC, and dateTo includes the whole day.
+ *     description: Admins receive every booking. Other signed-in users receive only the bookings where one of the passengers has their email. Results can be filtered by ticket class and by booking date (the date the booking was made), are paginated, and are sorted by booking date, newest first by default. Dates are interpreted in UTC, and dateTo includes the whole day.
  *     tags: [Bookings]
  *     parameters:
  *       - in: query
@@ -127,14 +127,14 @@ const router = Router();
  *           example: standard
  *       - in: query
  *         name: dateFrom
- *         description: Only return bookings made on or after this date (UTC), in YYYY-MM-DD format.
+ *         description: Only return bookings whose booking date (the day the booking was made) is on or after this date (UTC), in YYYY-MM-DD format.
  *         schema:
  *           type: string
  *           format: date
  *           example: '2026-11-01'
  *       - in: query
  *         name: dateTo
- *         description: Only return bookings made on or before this date (UTC), in YYYY-MM-DD format. Must not be before dateFrom.
+ *         description: Only return bookings whose booking date (the day the booking was made) is on or before this date (UTC), in YYYY-MM-DD format. Must not be before dateFrom.
  *         schema:
  *           type: string
  *           format: date
