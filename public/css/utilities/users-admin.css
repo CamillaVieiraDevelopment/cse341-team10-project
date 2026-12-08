@@ -20,6 +20,29 @@
 
 .users-admin-catalog {
     display: block;
+    .users-admin-filters {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--space-md);
+        margin-bottom: var(--space-lg);
+
+        label {
+            display: block;
+            margin-bottom: var(--space-xs);
+            color: var(--clr-text-secondary);
+            font-size: var(--font-size-sm);
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: var(--space-sm);
+            border: 1px solid #b7c4e8;
+            border-radius: var(--radius-sm);
+            color: var(--clr-text-primary);
+            font: inherit;
+        }
+    }
 
     .users-state {
         margin-bottom: var(--space-md);

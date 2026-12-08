@@ -7,12 +7,68 @@ import {
 
 const getUsers = async (req, res, next) => {
     try {
-        if (req.user.role === 'admin') {
-            const users = await getAllUsers();
+        const {
+            page = '1',
+            limit = '10',
+            role,
+            search,
+        } = req.query;
 
-            return res.status(200).json({
-                users,
+        const isValidPositiveInteger = (value) =>
+            typeof value === 'string' &&
+            /^\d+$/.test(value) &&
+            Number.isSafeInteger(Number(value)) &&
+            Number(value) > 0;
+
+        if (
+            !isValidPositiveInteger(page) ||
+            !isValidPositiveInteger(limit)
+        ) {
+            return res.status(400).json({
+                message: 'Page and limit must be positive integers.',
             });
+        }
+
+        const currentPage = Number(page);
+        const pageSize = Number(limit);
+        if (
+            search !== undefined &&
+            (
+                typeof search !== 'string' ||
+                search.length > 100
+            )
+        ) {
+            return res.status(400).json({
+                message: 'Search must be text and cannot exceed 100 characters.',
+            });
+        }
+        if (
+            role &&
+            (
+                typeof role !== 'string' ||
+                !['admin', 'customer'].includes(role)
+            )
+        ) {
+            return res.status(400).json({
+                message: 'Role must be either admin or customer.',
+            });
+        }
+
+        if (pageSize > 50) {
+            return res.status(400).json({
+                message: 'Limit cannot exceed 50.',
+            });
+        }
+
+        if (req.user.role === 'admin') {
+            const result = await getAllUsers({
+                page: currentPage,
+                limit: pageSize,
+                role,
+                search: search?.trim(),
+            });
+
+            return res.status(200).json(result);
         }
 
         const user = await getUserById(req.user.id);
@@ -25,12 +81,17 @@ const getUsers = async (req, res, next) => {
 
         return res.status(200).json({
             users: [user],
+            pagination: {
+                currentPage: 1,
+                pageSize,
+                totalItems: 1,
+                totalPages: 1,
+            },
         });
     } catch (error) {
         return next(error);
     }
 };
-
 const getUser = async (req, res, next) => {
     try {
         const { id } = req.params;

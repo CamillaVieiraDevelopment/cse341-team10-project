@@ -1,6 +1,7 @@
 ﻿
 import bcrypt from 'bcrypt';
 import User from './schemas/users.js';
+import Role from './schemas/roles.js';
 
 const createUser = async ({ name, username, email, password, role }) => {
     const normalizedName = name?.trim();
@@ -34,12 +35,66 @@ const verifyPassword = async (password, passwordHash) => {
     return bcrypt.compare(password, passwordHash);
 };
 
-const getAllUsers = async () => {
-    return User.find({})
-        .select('-passwordHash')
-        .populate('role')
-        .sort({ name: 1 })
-        .lean();
+const getAllUsers = async ({
+    page = 1,
+    limit = 10,
+    role,
+    search,
+} = {}) => {
+    const skip = (page - 1) * limit;
+
+    const query = {};
+
+    if (role) {
+        const roleDocument = await Role.findOne({ name: role });
+
+        if (!roleDocument) {
+            return {
+                users: [],
+                pagination: {
+                    currentPage: page,
+                    pageSize: limit,
+                    totalItems: 0,
+                    totalPages: 0,
+                },
+            };
+        }
+
+        query.role = roleDocument._id;
+    }
+    if (search) {
+        const escapedSearch = search.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            '\\$&'
+        );
+
+        query.$or = [
+            { name: { $regex: escapedSearch, $options: 'i' } },
+            { username: { $regex: escapedSearch, $options: 'i' } },
+            { email: { $regex: escapedSearch, $options: 'i' } },
+        ];
+    }
+    const [users, totalItems] = await Promise.all([
+        User.find(query)
+            .select('-passwordHash')
+            .populate('role')
+            .sort({ username: 1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+
+        User.countDocuments(query),
+    ]);
+
+    return {
+        users,
+        pagination: {
+            currentPage: page,
+            pageSize: limit,
+            totalItems,
+            totalPages: Math.ceil(totalItems / limit),
+        },
+    };
 };
 
 const getUserById = async (id) => {
