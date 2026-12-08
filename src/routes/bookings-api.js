@@ -1,10 +1,10 @@
-﻿import { Router } from 'express';
+﻿import { Router } from "express";
 import {
-    getAllBookings,
-    updateBookingHandler,
-    deleteBookingHandler,
-} from '../controllers/bookings.js';
-import { requireApiLogin } from '../middleware/auth.js';
+  getAllBookings,
+  updateBookingHandler,
+  deleteBookingHandler,
+} from "../controllers/bookings.js";
+import { requireApiRole } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -16,10 +16,13 @@ const router = Router();
  *       type: object
  *       required:
  *         - id
+ *         - userId
  *         - scheduleId
  *         - tripId
  *         - ticketClass
  *         - selectedDay
+ *         - pricePerTicket
+ *         - totalPrice
  *         - passengers
  *       properties:
  *         id:
@@ -27,22 +30,31 @@ const router = Router();
  *           description: Unique confirmation code for the booking.
  *         userId:
  *           type: string
- *           description: Id of the user who made the booking.
+ *           description: ID of the authenticated user who made the booking.
  *         scheduleId:
  *           type: integer
- *           description: Id of the schedule that was booked.
+ *           description: ID of the schedule that was booked.
  *           example: 1
  *         tripId:
  *           type: string
- *           description: Id of the trip that was booked.
+ *           description: ID of the trip that was booked.
  *           example: alpine-panorama
  *         ticketClass:
  *           type: string
- *           description: Code of the ticket class that was selected.
+ *           description: Code of the selected ticket class.
+ *           example: standard
  *         selectedDay:
  *           type: string
- *           description: Day of the week that was selected.
+ *           description: Selected operating day.
  *           example: monday
+ *         pricePerTicket:
+ *           type: number
+ *           description: Price for one passenger's ticket.
+ *           example: 12000
+ *         totalPrice:
+ *           type: number
+ *           description: Total booking price for all passengers.
+ *           example: 24000
  *         passengers:
  *           type: array
  *           minItems: 1
@@ -66,7 +78,7 @@ const router = Router();
  *                 example: jane.smith@example.com
  *               phone:
  *                 type: string
- *                 example: '+1 555-0100'
+ *                 example: "+1 555-0100"
  *         createdAt:
  *           type: string
  *           format: date-time
@@ -146,33 +158,19 @@ const router = Router();
  *                   example: pageSize must be a whole number from 1 to 50.
  *       401:
  *         description: Authentication required.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                   example: Authentication required.
+ *       403:
+ *         description: Administrator role required.
  *       500:
  *         description: Internal server error.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                   example: An error occurred while retrieving bookings.
  */
-router.get('/', requireApiLogin, getAllBookings);
+router.get("/", requireApiRole("admin"), getAllBookings);
 
 /**
  * @swagger
  * /api/bookings/{id}:
  *   put:
- *     summary: Update a booking 
- *     description: Updates the ticket class, day, and passengers of a booking. Admins can update any booking. Other users can update only bookings where they are a passenger. The ticket class must be one of the known class codes, and the day must be one the booking's schedule operates on. Both are case-insensitive.
+ *     summary: Update a booking
+ *     description: Only administrators can update bookings. The ticket class and selected day must be available for the booking schedule.
  *     tags: [Bookings]
  *     parameters:
  *       - in: path
@@ -194,11 +192,9 @@ router.get('/', requireApiLogin, getAllBookings);
  *             properties:
  *               ticketClass:
  *                 type: string
- *                 description: One of the class codes in the ticket classes collection.
  *                 example: standard
  *               selectedDay:
  *                 type: string
- *                 description: One of the operating days of the booking's schedule.
  *                 example: monday
  *               passengers:
  *                 type: array
@@ -222,30 +218,30 @@ router.get('/', requireApiLogin, getAllBookings);
  *                       type: string
  *     responses:
  *       200:
- *         description: The updated booking.
+ *         description: Booking updated successfully.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Booking'
+ *               $ref: "#/components/schemas/Booking"
  *       400:
- *         description: Missing or invalid booking fields, an unknown ticketClass, or a selectedDay that the booking's schedule does not run on.
+ *         description: Missing or invalid booking fields.
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: The signed-in user is not an admin or a passenger on this booking.
+ *         description: Administrator role required.
  *       404:
- *         description: Booking not found.
+ *         description: Booking or trip not found.
  *       500:
  *         description: Internal server error.
  */
-router.put('/:id', requireApiLogin, updateBookingHandler);
+router.put("/:id", requireApiRole("admin"), updateBookingHandler);
 
 /**
  * @swagger
  * /api/bookings/{id}:
  *   delete:
  *     summary: Delete a booking
- *     description: Admins can delete any booking. Other users can delete only bookings where they are a passenger.
+ *     description: Only administrators can delete bookings.
  *     tags: [Bookings]
  *     parameters:
  *       - in: path
@@ -256,16 +252,16 @@ router.put('/:id', requireApiLogin, updateBookingHandler);
  *           type: string
  *     responses:
  *       204:
- *         description: Booking deleted.
+ *         description: Booking deleted successfully.
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: The signed-in user is not an admin or a passenger on this booking.
+ *         description: Administrator role required.
  *       404:
  *         description: Booking not found.
  *       500:
  *         description: Internal server error.
  */
-router.delete('/:id', requireApiLogin, deleteBookingHandler);
+router.delete("/:id", requireApiRole("admin"), deleteBookingHandler);
 
 export default router;

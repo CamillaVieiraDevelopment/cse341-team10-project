@@ -3,11 +3,38 @@
 <section class="trains-hero">
     <h1>Learn about our Trains</h1>
     <p>
-        Explore the physical trains that power scenic the trips across the Kizuna Rail network.
+        Explore the physical trains that power scenic trips across the Kizuna Rail network.
     </p>
 </section>
 
 <section class="trains-catalog">
+    <form id="trains-search-form" class="trains-search">
+        <div>
+            <label for="trains-search-input">Search trains</label>
+            <input
+                id="trains-search-input"
+                type="search"
+                placeholder="Search by name, operator or keyword..."
+                maxlength="100"
+            >
+        </div>
+
+        <div>
+            <label for="trains-power-filter">Power source</label>
+            <select id="trains-power-filter">
+                <option value="">All power sources</option>
+                <option value="Electric">Electric</option>
+                <option value="Diesel">Diesel</option>
+                <option value="Steam">Steam</option>
+            </select>
+        </div>
+
+        <button type="submit">Search</button>
+        <button type="button" id="trains-clear">Clear filters</button>
+    </form>
+
+    <p id="trains-results-info" aria-live="polite"></p>
+
     <div class="trains-state" id="trains-loading">Loading trains...</div>
     <div class="trains-state trains-error" id="trains-error" hidden></div>
 
@@ -51,6 +78,22 @@
             </p>
         </article>
     </template>
+
+    <nav class="trains-pagination" aria-label="Train pages">
+        <button id="trains-previous" type="button" disabled>
+            Previous
+        </button>
+
+        <span id="trains-page-info" aria-live="polite">
+            Page 1 of 1
+        </span>
+
+        <button id="trains-next" type="button" disabled>
+            Next
+        </button>
+    </nav>
 </section>
+
+<script src="/js/trains.js" defer></script>
 
 <%- include('./partials/footer') %>
