@@ -482,10 +482,14 @@ const bookingConfirmationPage = async (req, res, next) => {
 // Admin page
 
 const bookingsAdminPage = (req, res) => {
+  const admin = isAdmin(req.user);
+
   return res.render("bookings", {
-    title: "Bookings Admin",
-    heading: "Bookings Admin",
-    description: "Every booking made on the Kizuna Rail network.",
+    title: admin ? "Bookings Admin" : "My Bookings",
+    heading: admin ? "Bookings Admin" : "My Bookings",
+    description: admin
+      ? "Every booking made on the Kizuna Rail network."
+      : "The bookings where you are listed as a passenger.",
   });
 };
 

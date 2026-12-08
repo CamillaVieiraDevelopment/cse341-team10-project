@@ -42,10 +42,10 @@ router.get("/trains", trainsPage);
 // Trips pages
 router.use("/trips", railTripsRouter);
 
-// Bookings admin page - administrators only
+// Bookings admin page - ** as previously discussed any user can access the bookings-admin page but only admins can edit all bookings**
 router.get(
   "/bookings-admin",
-  requirePageRole("admin"),
+  requirePageLogin,
   bookingsAdminPage
 );
 

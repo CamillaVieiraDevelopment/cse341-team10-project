@@ -4,7 +4,7 @@ import {
   updateBookingHandler,
   deleteBookingHandler,
 } from "../controllers/bookings.js";
-import { requireApiRole } from "../middleware/auth.js";
+import { requireApiLogin } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -158,19 +158,17 @@ const router = Router();
  *                   example: pageSize must be a whole number from 1 to 50.
  *       401:
  *         description: Authentication required.
- *       403:
- *         description: Administrator role required.
  *       500:
  *         description: Internal server error.
  */
-router.get("/", requireApiRole("admin"), getAllBookings);
+router.get("/", requireApiLogin, getAllBookings);
 
 /**
  * @swagger
  * /api/bookings/{id}:
  *   put:
  *     summary: Update a booking
- *     description: Only administrators can update bookings. The ticket class and selected day must be available for the booking schedule.
+ *     description: Administrators can update any booking. Other signed-in users can update only bookings where one of the passengers has their email. The ticket class and selected day must be available for the booking schedule.
  *     tags: [Bookings]
  *     parameters:
  *       - in: path
@@ -228,20 +226,20 @@ router.get("/", requireApiRole("admin"), getAllBookings);
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: Administrator role required.
+ *         description: The signed-in user is neither an administrator nor a passenger on this booking.
  *       404:
  *         description: Booking or trip not found.
  *       500:
  *         description: Internal server error.
  */
-router.put("/:id", requireApiRole("admin"), updateBookingHandler);
+router.put("/:id", requireApiLogin, updateBookingHandler);
 
 /**
  * @swagger
  * /api/bookings/{id}:
  *   delete:
  *     summary: Delete a booking
- *     description: Only administrators can delete bookings.
+ *     description: Administrators can delete any booking. Other signed-in users can delete only bookings where one of the passengers has their email.
  *     tags: [Bookings]
  *     parameters:
  *       - in: path
@@ -256,12 +254,12 @@ router.put("/:id", requireApiRole("admin"), updateBookingHandler);
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: Administrator role required.
+ *         description: The signed-in user is neither an administrator nor a passenger on this booking.
  *       404:
  *         description: Booking not found.
  *       500:
  *         description: Internal server error.
  */
-router.delete("/:id", requireApiRole("admin"), deleteBookingHandler);
+router.delete("/:id", requireApiLogin, deleteBookingHandler);
 
 export default router;
