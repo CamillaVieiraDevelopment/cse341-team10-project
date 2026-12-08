@@ -84,10 +84,6 @@ const validUpdate = () => ({
     passengers: [buildPassenger('Jane', 'jane@example.com')],
 });
 
-const adminForbidden = {
-    message: 'You do not have permission to access this resource.',
-};
-
 describe('signed out', () => {
     test('GET /api/bookings returns 401', async () => {
         const response = await request(buildApp(null)).get('/api/bookings');
@@ -115,65 +111,14 @@ describe('signed out', () => {
     });
 });
 
-describe('non-admin users', () => {
-    test.each([janeUser, strangerUser, noEmailUser])(
-        'GET /api/bookings returns 403 for a non-admin user',
-        async (user) => {
-            const response = await request(buildApp(user))
-                .get('/api/bookings');
-
-            expect(response.status).toBe(403);
-            expect(response.body).toEqual(adminForbidden);
-        }
-    );
-
-    test('PUT /api/bookings/:id returns 403 for a passenger', async () => {
-        const response = await request(buildApp(janeUser))
-            .put('/api/bookings/JANE-1')
-            .send(validUpdate());
-
-        expect(response.status).toBe(403);
-        expect(response.body).toEqual(adminForbidden);
-
-        const savedBooking = await getBookingById('JANE-1');
-        expect(savedBooking.selectedDay).toBe('monday');
-    });
-
-    test('PUT /api/bookings/:id returns 403 for a non-passenger', async () => {
-        const response = await request(buildApp(strangerUser))
-            .put('/api/bookings/JANE-1')
-            .send(validUpdate());
-
-        expect(response.status).toBe(403);
-        expect(response.body).toEqual(adminForbidden);
-    });
-
-    test('DELETE /api/bookings/:id returns 403 for a passenger', async () => {
-        const response = await request(buildApp(janeUser))
-            .delete('/api/bookings/JANE-1');
-
-        expect(response.status).toBe(403);
-        expect(response.body).toEqual(adminForbidden);
-        expect(await getBookingById('JANE-1')).not.toBeNull();
-    });
-
-    test('DELETE /api/bookings/:id returns 403 for a non-passenger', async () => {
-        const response = await request(buildApp(strangerUser))
-            .delete('/api/bookings/JANE-1');
-
-        expect(response.status).toBe(403);
-        expect(response.body).toEqual(adminForbidden);
-        expect(await getBookingById('JANE-1')).not.toBeNull();
-    });
-});
-
 describe('GET /api/bookings', () => {
     test('returns every booking for an admin', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body).toHaveLength(2);
+        expect(response.body.items).toHaveLength(2);
+        expect(response.body.totalItems).toBe(2);
     });
 
     test('includes booking owner and persisted price fields', async () => {
@@ -182,13 +127,106 @@ describe('GET /api/bookings', () => {
 
         expect(response.status).toBe(200);
 
-        const janeBooking = response.body.find(
+        const janeBooking = response.body.items.find(
             (booking) => booking.id === 'JANE-1'
         );
 
         expect(janeBooking.userId).toBe('creator-1');
         expect(janeBooking.pricePerTicket).toBe(100);
         expect(janeBooking.totalPrice).toBe(100);
+    });
+
+    test('returns only the bookings where a standard user is a passenger', async () => {
+        const response = await request(buildApp(janeUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+        expect(response.body.items[0].id).toBe('JANE-1');
+        expect(response.body.totalItems).toBe(1);
+    });
+
+    test('returns an empty page when the user is on no bookings', async () => {
+        const response = await request(buildApp(strangerUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toEqual([]);
+        expect(response.body.totalItems).toBe(0);
+        expect(response.body.totalPages).toBe(0);
+    });
+
+    test('returns an empty page when the session has no email', async () => {
+        const response = await request(buildApp(noEmailUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toEqual([]);
+        expect(response.body.totalItems).toBe(0);
+    });
+});
+
+describe('standard users', () => {
+    test('a passenger can update their own booking', async () => {
+        const response = await request(buildApp(janeUser))
+            .put('/api/bookings/JANE-1')
+            .send(validUpdate());
+
+        expect(response.status).toBe(200);
+
+        const savedBooking = await getBookingById('JANE-1');
+
+        expect(savedBooking.selectedDay).toBe('friday');
+        expect(savedBooking.ticketClass).toBe('premium');
+    });
+
+    test('a user who is not a passenger cannot update a booking', async () => {
+        const response = await request(buildApp(strangerUser))
+            .put('/api/bookings/JANE-1')
+            .send(validUpdate());
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({
+            message: 'You do not have permission to change this booking.',
+        });
+
+        const savedBooking = await getBookingById('JANE-1');
+        expect(savedBooking.selectedDay).toBe('monday');
+    });
+
+    test('a user with no email cannot update a booking', async () => {
+        const response = await request(buildApp(noEmailUser))
+            .put('/api/bookings/JANE-1')
+            .send(validUpdate());
+
+        expect(response.status).toBe(403);
+    });
+
+    test('a passenger can delete their own booking', async () => {
+        const response = await request(buildApp(janeUser))
+            .delete('/api/bookings/JANE-1');
+
+        expect(response.status).toBe(204);
+        expect(await getBookingById('JANE-1')).toBeNull();
+    });
+
+    test('a user who is not a passenger cannot delete a booking', async () => {
+        const response = await request(buildApp(strangerUser))
+            .delete('/api/bookings/JANE-1');
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({
+            message: 'You do not have permission to change this booking.',
+        });
+        expect(await getBookingById('JANE-1')).not.toBeNull();
+    });
+
+    test('a user with no email cannot delete a booking', async () => {
+        const response = await request(buildApp(noEmailUser))
+            .delete('/api/bookings/JANE-1');
+
+        expect(response.status).toBe(403);
+        expect(await getBookingById('JANE-1')).not.toBeNull();
     });
 });
 
@@ -397,5 +435,138 @@ describe('DELETE /api/bookings/:id', () => {
             .delete('/api/bookings/JANE-1');
 
         expect(await getBookingById('BOB-1')).not.toBeNull();
+    });
+});
+
+// Adds extra bookings so there are 5 in total (JANE-1, BOB-1 and three more).
+const addExtraBookings = async (count) => {
+    await Promise.all(
+        Array.from({ length: count }, (unused, index) => {
+            return createBooking(
+                buildBooking(`EXTRA-${index + 1}`, [
+                    buildPassenger('Extra', 'extra@example.com'),
+                ])
+            );
+        })
+    );
+};
+
+describe('GET /api/bookings paging', () => {
+    beforeEach(async () => {
+        await addExtraBookings(3);
+    });
+
+    test('returns the first page with the default paging details', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(5);
+        expect(response.body).toMatchObject({
+            page: 1,
+            pageSize: 10,
+            totalItems: 5,
+            totalPages: 1,
+            order: 'desc',
+        });
+    });
+
+    test('returns the requested page and page size', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/bookings?page=2&pageSize=2');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(2);
+        expect(response.body).toMatchObject({
+            page: 2,
+            pageSize: 2,
+            totalItems: 5,
+            totalPages: 3,
+        });
+    });
+
+    test('returns the remaining bookings on the last page', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/bookings?page=3&pageSize=2');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toHaveLength(1);
+    });
+
+    test('returns an empty page past the last page', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/bookings?page=4&pageSize=2');
+
+        expect(response.status).toBe(200);
+        expect(response.body.items).toEqual([]);
+        expect(response.body.totalItems).toBe(5);
+        expect(response.body.totalPages).toBe(3);
+    });
+
+    test('walking every page returns each booking exactly once', async () => {
+        const pages = await Promise.all(
+            [1, 2, 3].map((page) => {
+                return request(buildApp(adminUser))
+                    .get(`/api/bookings?page=${page}&pageSize=2`);
+            })
+        );
+
+        const ids = pages.flatMap((response) => {
+            return response.body.items.map((booking) => booking.id);
+        });
+
+        expect(ids).toHaveLength(5);
+        expect(new Set(ids).size).toBe(5);
+    });
+
+    test('order=asc returns the reverse of the default order', async () => {
+        const newest = await request(buildApp(adminUser))
+            .get('/api/bookings?pageSize=50');
+
+        const oldest = await request(buildApp(adminUser))
+            .get('/api/bookings?pageSize=50&order=asc');
+
+        const newestIds = newest.body.items.map((booking) => booking.id);
+        const oldestIds = oldest.body.items.map((booking) => booking.id);
+
+        expect(oldest.body.order).toBe('asc');
+        expect(newestIds).toEqual([...oldestIds].reverse());
+    });
+
+    test('a standard user is counted only on their own bookings', async () => {
+        const standardUser = await request(buildApp(janeUser))
+            .get('/api/bookings');
+
+        const admin = await request(buildApp(adminUser))
+            .get('/api/bookings');
+
+        expect(standardUser.body.totalItems).toBe(1);
+        expect(admin.body.totalItems).toBe(5);
+    });
+
+    test('accepts the largest page size', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/bookings?pageSize=50');
+
+        expect(response.status).toBe(200);
+        expect(response.body.pageSize).toBe(50);
+    });
+
+    test.each([
+        'page=0',
+        'page=-1',
+        'page=1.5',
+        'page=abc',
+        'pageSize=0',
+        'pageSize=51',
+        'pageSize=abc',
+        'order=sideways',
+        'page=1&page=2',
+    ])('returns 400 for %s', async (query) => {
+        const response = await request(buildApp(adminUser))
+            .get(`/api/bookings?${query}`);
+
+        expect(response.status).toBe(400);
+        expect(typeof response.body.message).toBe('string');
     });
 });
