@@ -148,3 +148,97 @@ describe('Bookings admin page with the paged API', () => {
         expect(getElement(window, 'bookings-next').disabled).toBe(true);
     }, 15000);
 });
+
+const failAllRequests = (window) => {
+    window.fetch = async () => {
+        return new Response(JSON.stringify({ message: 'Server error.' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    };
+};
+
+const submitFilters = (window) => {
+    const form = getElement(window, 'filter-ticket-class').closest('form');
+
+    form.dispatchEvent(
+        new window.Event('submit', { bubbles: true, cancelable: true })
+    );
+};
+
+const clickClear = (window) => {
+    const clearButton = Array.from(window.document.querySelectorAll('button'))
+        .find((button) => /^clear/i.test(button.textContent.trim()));
+
+    clearButton.click();
+};
+
+// Opens the page as an admin with 5 bookings (3 standard, 2 premium) and
+// applies the "standard" filter, so the page shows 3 bookings.
+const openPageFilteredToStandard = async () => {
+    await createTestUser({
+        roleName: 'admin',
+        name: 'Admin User',
+        username: 'admin',
+        email: 'admin@example.com',
+    });
+
+    await addBookings('STD', 3, 'someone@example.com');
+
+    await Promise.all(
+        [1, 2].map((number) => {
+            return createBooking({
+                ...buildBooking(`PRE-${number}`, 'someone@example.com'),
+                ticketClass: 'premium',
+            });
+        })
+    );
+
+    const agent = await loginAs('admin@example.com');
+    const { window } = await openBookingsPage(agent);
+
+    await vi.waitFor(() => {
+        expect(getCardCount(window)).toBe(5);
+    }, { timeout: 5000 });
+
+    getElement(window, 'filter-ticket-class').value = 'standard';
+    submitFilters(window);
+
+    await vi.waitFor(() => {
+        expect(getCardCount(window)).toBe(3);
+    }, { timeout: 5000 });
+
+    return window;
+};
+
+describe('Bookings admin page filter form after a failed request', () => {
+    test('Apply puts the form back to the previous filters when the request fails', async () => {
+        const window = await openPageFilteredToStandard();
+
+        failAllRequests(window);
+
+        getElement(window, 'filter-ticket-class').value = 'premium';
+        getElement(window, 'filter-date-from').value = '2026-01-01';
+        submitFilters(window);
+
+        await vi.waitFor(() => {
+            expect(getElement(window, 'filter-ticket-class').value).toBe('standard');
+            expect(getElement(window, 'filter-date-from').value).toBe('');
+        }, { timeout: 5000 });
+
+        expect(getCardCount(window)).toBe(3);
+    }, 15000);
+
+    test('Clear puts the form back to the previous filters when the request fails', async () => {
+        const window = await openPageFilteredToStandard();
+
+        failAllRequests(window);
+        clickClear(window);
+
+        await vi.waitFor(() => {
+            expect(getElement(window, 'filter-ticket-class').value).toBe('standard');
+        }, { timeout: 5000 });
+
+        expect(getCardCount(window)).toBe(3);
+    }, 15000);
+});

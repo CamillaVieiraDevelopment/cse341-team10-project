@@ -269,7 +269,7 @@ const handleFilterSubmit = async (event) => {
         && newFilters.dateTo !== ''
         && newFilters.dateFrom > newFilters.dateTo
     ) {
-        showMessage('The From date must not be after the To date.', true);
+        showMessage('The "Booked from" date must not be after the "Booked to" date.', true);
 
         return;
     }
@@ -279,16 +279,24 @@ const handleFilterSubmit = async (event) => {
     currentFilters = newFilters;
 
     const loaded = await goToPage(1);
+
     if (!loaded) {
         currentFilters = previousFilters;
+        fillFilterForm();
     }
 };
-
 const handleFilterClear = async () => {
+    const previousFilters = currentFilters;
+
     currentFilters = { ticketClass: '', dateFrom: '', dateTo: '' };
     fillFilterForm();
 
-    await goToPage(1);
+    const loaded = await goToPage(1);
+
+    if (!loaded) {
+        currentFilters = previousFilters;
+        fillFilterForm();
+    }
 };
 // Edit form
 
