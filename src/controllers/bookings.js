@@ -9,6 +9,7 @@ import {
     getBookingsPage,
     getScheduleDays,
     getTicketClassCodes,
+    getTicketClassOptions,
     updateBooking,
 } from '../models/bookings.js';
 
@@ -49,17 +50,43 @@ const findBookingsForUser = async (user, options) => {
 // API Controllers
 
 const getAllBookings = async (req, res) => {
-    const { page, pageSize, order, error: queryError } = parseBookingQuery(req.query);
+    const {
+        page,
+        pageSize,
+        order,
+        ticketClass,
+        dateFrom,
+        dateTo,
+        error: queryError,
+    } = parseBookingQuery(req.query);
 
     if (queryError) {
         return res.status(400).json({ message: queryError });
     }
 
     try {
+        if (ticketClass) {
+            const ticketClassOptions = await getTicketClassOptions();
+            const isKnownClass = ticketClassOptions.some((option) => {
+                return option.code === ticketClass;
+            });
+
+            if (!isKnownClass) {
+                const validCodes = ticketClassOptions.map((option) => option.code).join(', ');
+
+                return res.status(400).json({
+                    message: `ticketClass must be one of: ${validCodes}.`,
+                });
+            }
+        }
+
         const { items, totalItems } = await findBookingsForUser(req.user, {
             page,
             pageSize,
             order,
+            ticketClass,
+            dateFrom,
+            dateTo,
         });
 
         return res.status(200).json({
@@ -69,6 +96,7 @@ const getAllBookings = async (req, res) => {
             totalItems,
             totalPages: Math.ceil(totalItems / pageSize),
             order,
+            filters: { ticketClass, dateFrom, dateTo },
         });
     } catch (error) {
         console.error('Error retrieving bookings:', error);
@@ -481,17 +509,23 @@ const bookingConfirmationPage = async (req, res, next) => {
 
 // Admin page
 
-const bookingsAdminPage = (req, res) => {
-  const admin = isAdmin(req.user);
+const bookingsAdminPage = async (req, res, next) => {
+  try {
+    const ticketClassOptions = await getTicketClassOptions();
+    const admin = isAdmin(req.user);
 
-  return res.render("bookings", {
-    title: admin ? "Bookings Admin" : "My Bookings",
-    heading: admin ? "Bookings Admin" : "My Bookings",
-    description: admin
-      ? "Every booking made on the Kizuna Rail network."
-      : "The bookings where you are listed as a passenger.",
-  });
-};
+    return res.render("bookings", {
+      title: admin ? "Bookings Admin" : "My Bookings",
+      heading: admin ? "Bookings Admin" : "My Bookings",
+      description: admin
+        ? "Every booking made on the Kizuna Rail network."
+        : "The bookings where you are listed as a passenger.",
+      ticketClassOptions,
+    });
+  } catch (error) {
+    return next(error);
+  }
+  };
 
 export {
   getAllBookings,
