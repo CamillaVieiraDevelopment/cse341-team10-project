@@ -28,4 +28,33 @@ const getTripById = async (id) => {
     return Trip.findOne({ id }).lean();
 };
 
-export { getAllTrips, getTripById };
+
+const createTrip = async (tripData) => {
+    return Trip.create(tripData);
+};
+
+const updateTrip = async (id, tripData) => {
+    return Trip.findOneAndUpdate(
+        { id },
+        tripData,
+
+        {
+            returnDocument: 'after',
+            runValidators: true
+        }
+
+    ).lean();
+};
+
+const deleteTrip = async (id) => {
+    return Trip.findOneAndDelete({ id }).lean();
+};
+
+
+export {
+    getAllTrips,
+    getTripById,
+    createTrip,
+    updateTrip,
+    deleteTrip
+};
