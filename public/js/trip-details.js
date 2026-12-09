@@ -1,6 +1,7 @@
 ﻿
 const tripContainer = document.querySelector('#trip-details');
 const tripStatus = document.querySelector('#trip-status');
+let schedulesAbortController;
 
 const escapeHTML = (value) => {
     return String(value ?? '').replace(/[&<>"']/g, (character) => {
@@ -22,33 +23,22 @@ const formatDay = (day) => {
         .toUpperCase() + String(day).slice(1);
 };
 
+const formatMonth = (month) => new Intl.DateTimeFormat('en', {
+    month: 'long',
+    timeZone: 'UTC',
+}).format(new Date(Date.UTC(2020, month - 1)));
+
 const renderSchedules = (schedules, error = null) => {
     if (error) {
-        return `
-            <section class="route-schedules">
-                <h2>Available Departures</h2>
-                <p role="alert">
-                    Unable to load departure schedules. Please try again later.
-                </p>
-            </section>
-        `;
+        return '<p role="alert">Unable to load departure schedules. Please try again later.</p>';
     }
 
     if (!schedules.length) {
-        return `
-            <section class="route-schedules">
-                <h2>Available Departures</h2>
-                <p>No active schedules are currently available for this trip.</p>
-            </section>
-        `;
+        return '<p>No active schedules are currently available for this month.</p>';
     }
 
-    return `
-        <section class="route-schedules">
-            <h2>Available Departures</h2>
-            <p>Select a departure time to continue with your booking.</p>
-
-            <div class="schedules-list">
+    return `<p>Select a departure time to continue with your booking.</p>
+        <div class="schedules-list">
                 ${schedules.map((schedule) => `
                     <article class="schedule-card">
                         <div class="schedule-times">
@@ -82,15 +72,22 @@ const renderSchedules = (schedules, error = null) => {
                         </div>
                     </article>
                 `).join('')}
-            </div>
-        </section>
-    `;
+        </div>`;
 };
 
-const renderTripDetails = (trip, schedules, scheduleError = null) => {
+const renderTripDetails = (trip) => {
     if (!tripContainer) {
         throw new Error('Trip container not found.');
     }
+
+    const operatingMonths = (Array.isArray(trip.operatingMonths)
+        ? trip.operatingMonths
+        : [])
+        .filter((month) => Number.isInteger(month) && month >= 1 && month <= 12);
+    const currentMonth = new Date().getMonth() + 1;
+    const selectedMonth = operatingMonths.includes(currentMonth)
+        ? currentMonth
+        : operatingMonths[0];
 
     tripContainer.innerHTML = `
         <article class="route-detail">
@@ -159,16 +156,73 @@ const renderTripDetails = (trip, schedules, scheduleError = null) => {
                 <div class="route-operating">
                     <h2>Operating Schedule</h2>
                     <div class="months-grid">
-                        ${(trip.operatingMonths || []).map((month) =>
-        `<span class="month-badge">${escapeHTML(month)}</span>`
-    ).join('')}
+                        ${operatingMonths.map((month) =>
+                            `<span class="month-badge">${escapeHTML(formatMonth(month))}</span>`
+                        ).join('')}
                     </div>
                 </div>
 
-                ${renderSchedules(schedules, scheduleError)}
+                <section class="route-schedules">
+                    <h2>Available Departures</h2>
+                    ${operatingMonths.length ? `
+                        <label for="schedule-month">View schedules for</label>
+                        <select id="schedule-month">
+                            ${operatingMonths.map((month) => `
+                                <option value="${month}" ${month === selectedMonth ? 'selected' : ''}>
+                                    ${escapeHTML(formatMonth(month))}
+                                </option>
+                            `).join('')}
+                        </select>
+                    ` : ''}
+                    <div id="trip-schedules" aria-live="polite">
+                        <p>Loading departure schedules...</p>
+                    </div>
+                </section>
             </div>
         </article>
     `;
+
+    return { selectedMonth };
+};
+
+const loadTripSchedules = async (tripId, month) => {
+    const schedulesContainer = document.querySelector('#trip-schedules');
+    if (!schedulesContainer) {
+        throw new Error('Trip schedules container not found.');
+    }
+
+    schedulesAbortController?.abort();
+    schedulesAbortController = new AbortController();
+    const { signal } = schedulesAbortController;
+    schedulesContainer.innerHTML = '<p>Loading departure schedules...</p>';
+
+    try {
+        const monthQuery = month === undefined
+            ? ''
+            : `?month=${encodeURIComponent(month)}`;
+        const schedulesResponse = await fetch(
+            `/api/trips/${encodeURIComponent(tripId)}/schedules${monthQuery}`,
+            { signal }
+        );
+
+        if (!schedulesResponse.ok) {
+            throw new Error(`Schedules API error: ${schedulesResponse.status}`);
+        }
+
+        const schedules = await schedulesResponse.json();
+        if (!Array.isArray(schedules)) {
+            throw new Error('Invalid schedules response.');
+        }
+
+        schedulesContainer.innerHTML = renderSchedules(schedules);
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            return;
+        }
+
+        console.error('Error loading trip schedules:', error);
+        schedulesContainer.innerHTML = renderSchedules([], true);
+    }
 };
 
 const loadTripDetails = async () => {
@@ -194,32 +248,15 @@ const loadTripDetails = async () => {
 
         const trip = await tripResponse.json();
 
-        let schedules = [];
-        let scheduleError = false;
+        const { selectedMonth } = renderTripDetails(trip);
+        const monthSelector = document.querySelector('#schedule-month');
+        monthSelector?.addEventListener('change', (event) => {
+            loadTripSchedules(tripId, Number(event.currentTarget.value));
+        });
 
-        try {
-            const schedulesResponse = await fetch(
-                `/api/trips/${encodeURIComponent(tripId)}/schedules`
-            );
-
-            if (!schedulesResponse.ok) {
-                throw new Error(
-                    `Schedules API error: ${schedulesResponse.status}`
-                );
-            }
-
-            schedules = await schedulesResponse.json();
-
-            if (!Array.isArray(schedules)) {
-                throw new Error('Invalid schedules response.');
-            }
-        } catch (error) {
-            console.error('Error loading trip schedules:', error);
-            scheduleError = true;
-        }
-
-        renderTripDetails(trip, schedules, scheduleError);
         tripStatus.textContent = '';
+        tripContainer.setAttribute('aria-busy', 'false');
+        await loadTripSchedules(tripId, selectedMonth);
 
     } catch (error) {
         console.error('Error loading trip details:', error);
@@ -228,6 +265,8 @@ const loadTripDetails = async () => {
             tripStatus.textContent =
                 'Unable to load trip details. Please try again later.';
         }
+
+        tripContainer?.setAttribute('aria-busy', 'false');
     }
 };
 

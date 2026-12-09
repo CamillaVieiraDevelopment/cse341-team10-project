@@ -89,13 +89,24 @@ router.get('/', getAllTripsHandler);
  *         schema:
  *           type: string
  *         example: sakura-valley
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         description: Filter schedules by operating month (1-12).
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 12
+ *         example: 4
  *     responses:
  *       200:
- *         description: Active schedules retrieved successfully.
+ *         description: Active schedules retrieved successfully. Returns an empty array when the trip does not operate in the requested month.
  *         content:
  *           application/json:
  *             schema:
  *               type: array
+ *       400:
+ *         description: The month parameter is not an integer between 1 and 12.
  *       500:
  *         description: Internal server error.
  */
