@@ -55,3 +55,22 @@ export async function deleteBooking(id) {
 
   return result.deletedCount === 1;
 }
+export async function getBookingsPage({ passengerEmail, page, pageSize, order }) {
+  const filter = passengerEmail === undefined
+    ? {}
+    : { "passengers.email": passengerEmail };
+  const direction = order === "asc" ? 1 : -1;
+  const collation = { locale: "en", strength: 2 };
+
+  const items = await booking
+    .find(filter)
+    .collation(collation)
+    .sort({ createdAt: direction, _id: direction })
+    .skip((page - 1) * pageSize)
+    .limit(pageSize)
+    .lean();
+
+  const totalItems = await booking.countDocuments(filter).collation(collation);
+
+  return { items, totalItems };
+}

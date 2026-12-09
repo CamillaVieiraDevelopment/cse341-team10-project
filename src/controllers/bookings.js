@@ -1,18 +1,18 @@
-import { getDb } from "../db/connect.js";
-import { generateConfirmationCode } from "../includes/helpers.js";
+import { getDb } from '../db/connect.js';
+import { generateConfirmationCode } from '../includes/helpers.js';
+import { parseBookingQuery } from '../includes/booking-query.js';
 
 import {
-  createBooking,
-  deleteBooking,
-  getAllBookings as findAllBookings,
-  getBookingById,
-  getBookingsByPassengerEmail as findBookingsByPassengerEmail,
-  getScheduleDays,
-  getTicketClassCodes,
-  updateBooking,
-} from "../models/bookings.js";
+    createBooking,
+    deleteBooking,
+    getBookingById,
+    getBookingsPage,
+    getScheduleDays,
+    getTicketClassCodes,
+    updateBooking,
+} from '../models/bookings.js';
 
-import { getTicketClassesForDay } from "../models/ticket-classes.js";
+import { getTicketClassesForDay } from '../models/ticket-classes.js';
 
 // Access helpers
 
@@ -34,27 +34,44 @@ const canManageBooking = (booking, user) => {
   return isAdmin(user) || isPassengerOnBooking(booking, user);
 };
 
-const findBookingsForUser = async (user) => {
-  if (isAdmin(user)) {
-    return findAllBookings();
-  }
+const findBookingsForUser = async (user, options) => {
+    if (isAdmin(user)) {
+        return getBookingsPage(options);
+    }
 
-  if (!user?.email) {
-    return [];
-  }
+    if (!user.email) {
+        return { items: [], totalItems: 0 };
+    }
 
-  return findBookingsByPassengerEmail(user.email);
+    return getBookingsPage({ ...options, passengerEmail: user.email });
 };
 
 // API Controllers
 
 const getAllBookings = async (req, res) => {
-  try {
-    const bookings = await findBookingsForUser(req.user);
+    const { page, pageSize, order, error: queryError } = parseBookingQuery(req.query);
 
-    return res.status(200).json(bookings);
-  } catch (error) {
-    console.error("Error retrieving bookings:", error);
+    if (queryError) {
+        return res.status(400).json({ message: queryError });
+    }
+
+    try {
+        const { items, totalItems } = await findBookingsForUser(req.user, {
+            page,
+            pageSize,
+            order,
+        });
+
+        return res.status(200).json({
+            items,
+            page,
+            pageSize,
+            totalItems,
+            totalPages: Math.ceil(totalItems / pageSize),
+            order,
+        });
+    } catch (error) {
+        console.error('Error retrieving bookings:', error);
 
     return res.status(500).json({
       message: "An error occurred while retrieving bookings.",
@@ -465,10 +482,14 @@ const bookingConfirmationPage = async (req, res, next) => {
 // Admin page
 
 const bookingsAdminPage = (req, res) => {
+  const admin = isAdmin(req.user);
+
   return res.render("bookings", {
-    title: "Bookings Admin",
-    heading: "Bookings Admin",
-    description: "Every booking made on the Kizuna Rail network.",
+    title: admin ? "Bookings Admin" : "My Bookings",
+    heading: admin ? "Bookings Admin" : "My Bookings",
+    description: admin
+      ? "Every booking made on the Kizuna Rail network."
+      : "The bookings where you are listed as a passenger.",
   });
 };
 

@@ -17,6 +17,9 @@ const PASSENGER_FIELDS = [
 
 // The bookings currently on the page, keyed by booking id.
 const bookingsById = new Map();
+const PAGE_SIZE = 10;
+let currentPage = 1;
+let isPageLoading = false;
 
 const getElement = (id) => {
     return document.getElementById(id);
@@ -135,14 +138,65 @@ const renderBookings = (bookings) => {
     listEl.replaceChildren(fragment);
     emptyEl.hidden = bookings.length > 0;
 };
+const getPageFromUrl = () => {
+    const value = new URLSearchParams(window.location.search).get('page');
 
-const loadBookings = async () => {
-    const payload = await requestJson('/api/bookings');
-    const bookings = Array.isArray(payload) ? payload : payload.bookings || [];
-
-    renderBookings(bookings);
+    return value !== null && /^[1-9][0-9]*$/.test(value) ? Number(value) : 1;
 };
 
+const setPageInUrl = (page, usePush) => {
+    const url = new URL(window.location.href);
+
+    url.searchParams.set('page', String(page));
+
+    if (usePush) {
+        window.history.pushState({}, '', url);
+    } else {
+        window.history.replaceState({}, '', url);
+    }
+};
+const updatePagination = (payload) => {
+    const paginationEl = getElement('bookings-pagination');
+    const statusEl = getElement('bookings-page-status');
+    const prevButton = getElement('bookings-prev');
+    const nextButton = getElement('bookings-next');
+
+    paginationEl.hidden = payload.totalItems === 0;
+    statusEl.textContent = `Page ${payload.page} of ${payload.totalPages}`;
+    prevButton.disabled = payload.page <= 1;
+    nextButton.disabled = payload.page >= payload.totalPages;
+};
+const fetchBookingsPage = (page) => {
+    return requestJson(`/api/bookings?page=${page}&pageSize=${PAGE_SIZE}`);
+};
+
+const loadBookings = async (page = currentPage, { usePush = false } = {}) => {
+    let payload = await fetchBookingsPage(page);
+    if (payload.totalPages > 0 && payload.page > payload.totalPages) {
+        payload = await fetchBookingsPage(payload.totalPages);
+    }
+
+    currentPage = payload.page;
+    renderBookings(payload.items);
+    updatePagination(payload);
+    setPageInUrl(currentPage, usePush);
+};
+const goToPage = async (page, usePush = true) => {
+    if (isPageLoading) {
+        return;
+    }
+
+    isPageLoading = true;
+    clearMessage();
+
+    try {
+        await loadBookings(page, { usePush });
+    } catch (error) {
+        showMessage(error.message, true);
+    } finally {
+        isPageLoading = false;
+    }
+};
 // Edit form
 
 const buildPassengerFieldset = (passenger, index) => {
@@ -364,9 +418,19 @@ const hookBookingsAdmin = async () => {
 
     listEl.addEventListener('click', handleListClick);
     listEl.addEventListener('submit', handleListSubmit);
+        getElement('bookings-prev').addEventListener('click', () => {
+        goToPage(currentPage - 1);
+    });
+
+    getElement('bookings-next').addEventListener('click', () => {
+        goToPage(currentPage + 1);
+    });
+    window.addEventListener('popstate', () => {
+        goToPage(getPageFromUrl(), false);
+    });
 
     try {
-        await loadBookings();
+        await loadBookings(getPageFromUrl());
     } catch (error) {
         errorEl.hidden = false;
         errorEl.textContent = 'Unable to load bookings right now. Please try again in a moment.';
