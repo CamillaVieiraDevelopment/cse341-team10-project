@@ -33,7 +33,7 @@ Roles:
 
 ## 3. Page Route
 
-**GET `/users-admin`**
+**GET `/users` and `/users-admin`**
 
 - Requires authentication.
 - Signed-out users are redirected to `/login`.
@@ -84,6 +84,7 @@ Create a User Admin Page and its JavaScript file.
 
 The page will:
 - Load user information using `GET /api/users`.
+- Request ten users per page, sorted by username by default.
 - Display all users to administrators.
 - Display only the signed-in user's information to customers.
 - Provide an edit form for permitted users.

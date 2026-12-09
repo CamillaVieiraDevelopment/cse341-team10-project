@@ -59,6 +59,33 @@
         gap: var(--space-lg);
     }
 
+    .users-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin-top: var(--space-lg);
+
+        button {
+            padding: var(--space-xs) var(--space-md);
+            border: 1px solid var(--clr-primary);
+            border-radius: var(--radius-sm);
+            background-color: transparent;
+            color: var(--clr-primary);
+            font: inherit;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    }
+
+    .users-pagination[hidden] {
+        display: none;
+    }
+
     .user-card {
         padding: var(--space-lg);
         border: 1px solid #b7c4e8;
