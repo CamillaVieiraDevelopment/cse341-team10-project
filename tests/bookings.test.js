@@ -112,6 +112,68 @@ describe('signed out', () => {
     });
 });
 
+<<<<<<< HEAD
+=======
+describe('non-admin users', () => {
+    test('GET /api/bookings returns only the passenger user bookings', async () => {
+        const response = await request(buildApp(janeUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.map((booking) => booking.id)).toEqual(['JANE-1']);
+    });
+
+    test('GET /api/bookings returns an empty list for a user with no matching email', async () => {
+        const response = await request(buildApp(noEmailUser))
+            .get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual([]);
+    });
+
+    test('PUT /api/bookings/:id allows a passenger to update', async () => {
+        const response = await request(buildApp(janeUser))
+            .put('/api/bookings/JANE-1')
+            .send(validUpdate());
+
+        expect(response.status).toBe(200);
+
+        const savedBooking = await getBookingById('JANE-1');
+        expect(savedBooking.selectedDay).toBe('friday');
+    });
+
+    test('PUT /api/bookings/:id returns 403 for a non-passenger', async () => {
+        const response = await request(buildApp(strangerUser))
+            .put('/api/bookings/JANE-1')
+            .send(validUpdate());
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({
+            message: 'You do not have permission to change this booking.',
+        });
+    });
+
+    test('DELETE /api/bookings/:id allows a passenger to delete', async () => {
+        const response = await request(buildApp(janeUser))
+            .delete('/api/bookings/JANE-1');
+
+        expect(response.status).toBe(204);
+        expect(await getBookingById('JANE-1')).toBeNull();
+    });
+
+    test('DELETE /api/bookings/:id returns 403 for a non-passenger', async () => {
+        const response = await request(buildApp(strangerUser))
+            .delete('/api/bookings/JANE-1');
+
+        expect(response.status).toBe(403);
+        expect(response.body).toEqual({
+            message: 'You do not have permission to change this booking.',
+        });
+        expect(await getBookingById('JANE-1')).not.toBeNull();
+    });
+});
+
+>>>>>>> 673ffe8 (commiting feature 3 changes)
 describe('GET /api/bookings', () => {
     test('returns every booking for an admin', async () => {
         const response = await request(buildApp(adminUser))
