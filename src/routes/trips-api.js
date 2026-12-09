@@ -12,8 +12,8 @@ const router = Router();
  * @swagger
  * /api/trips:
  *   get:
- *     summary: Retrieve trips with pagination
- *     description: Returns a paginated list of available train trips.
+ *     summary: Retrieve trips with pagination and filters
+ *     description: Returns a paginated list of available train trips, with optional filters for region, season, and keyword.
  *     tags: [Trips]
  *     parameters:
  *       - in: query
@@ -33,6 +33,27 @@ const router = Router();
  *           minimum: 1
  *           maximum: 50
  *           default: 10
+ *       - in: query
+ *         name: region
+ *         required: false
+ *         description: Filter trips by region.
+ *         schema:
+ *           type: string
+ *         example: central
+ *       - in: query
+ *         name: season
+ *         required: false
+ *         description: Filter trips by best travel season.
+ *         schema:
+ *           type: string
+ *         example: autumn
+ *       - in: query
+ *         name: keyword
+ *         required: false
+ *         description: Search trips by keyword across textual fields.
+ *         schema:
+ *           type: string
+ *         example: Alpine
  *     responses:
  *       200:
  *         description: Paginated list of trips retrieved successfully.
@@ -61,7 +82,7 @@ const router = Router();
  *                       type: integer
  *                       example: 3
  *       400:
- *         description: Invalid pagination parameters.
+ *         description: Invalid pagination or filter parameters.
  *       500:
  *         description: Internal server error.
  */
