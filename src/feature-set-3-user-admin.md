@@ -85,7 +85,6 @@ Create a User Admin Page and its JavaScript file.
 The page will:
 - Load user information using `GET /api/users`.
 - Request ten users per page, sorted by username by default.
-- Allow administrators to filter by role and search display names, usernames, and email addresses; filters reset pagination to the first page.
 - Display all users to administrators.
 - Display only the signed-in user's information to customers.
 - Provide an edit form for permitted users.

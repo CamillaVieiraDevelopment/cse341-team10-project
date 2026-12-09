@@ -18,7 +18,7 @@ describe('GET /users-admin', () => {
         expect(response.headers.location).toBe('/login');
     });
 
-    test('renders paging and filtering controls for an administrator', async () => {
+    test('renders pagination controls for an administrator', async () => {
         await createTestUser({
             roleName: 'admin',
             name: 'Admin User',
@@ -30,8 +30,6 @@ describe('GET /users-admin', () => {
         const response = await agent.get('/users');
 
         expect(response.status).toBe(200);
-        expect(response.text).toContain('id="users-search"');
-        expect(response.text).toContain('id="users-role-filter"');
         expect(response.text).toContain('id="users-previous"');
         expect(response.text).toContain('id="users-next"');
     });
