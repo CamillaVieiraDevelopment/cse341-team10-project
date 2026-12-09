@@ -22,9 +22,9 @@ router.get(
   }
 );
 
-// Protected User Admin Page
+// Protected User Admin Page; keep /users-admin for existing links.
 router.get(
-  "/users-admin",
+  ["/users", "/users-admin"],
   requirePageLogin,
   (req, res) => {
     return res.render("users-admin", {

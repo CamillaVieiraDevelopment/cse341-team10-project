@@ -2,7 +2,9 @@
 const usersById = new Map();
 
 let currentPage = 1;
+let displayedPage = 1;
 const pageSize = 10;
+let usersRequestId = 0;
 
 const getElement = (id) => {
     return document.getElementById(id);
@@ -125,6 +127,7 @@ const updatePagination = (pagination) => {
 
 // Load users from the API.
 const loadUsers = async () => {
+    const requestId = ++usersRequestId;
     const search = getElement('users-search')?.value.trim() || '';
     const role = getElement('users-role-filter')?.value || '';
 
@@ -141,14 +144,36 @@ const loadUsers = async () => {
         params.set('role', role);
     }
 
-    const payload = await requestJson(
-        `/api/users?${params.toString()}`
-    );
+    let payload;
 
-    const users = payload.users || [];
+    try {
+        payload = await requestJson(
+            `/api/users?${params.toString()}`
+        );
+    } catch (error) {
+        if (requestId !== usersRequestId) {
+            return;
+        }
 
-    renderUsers(users);
-    updatePagination(payload.pagination);
+        throw error;
+    }
+
+    if (requestId !== usersRequestId) {
+        return;
+    }
+
+    const { pagination } = payload;
+
+    if (pagination.totalPages > 0 && currentPage > pagination.totalPages) {
+        currentPage = pagination.totalPages;
+        await loadUsers();
+        return;
+    }
+
+    currentPage = pagination.currentPage;
+    displayedPage = currentPage;
+    renderUsers(payload.users || []);
+    updatePagination(pagination);
 };
 
 
@@ -393,19 +418,25 @@ const hookUsersAdmin = async () => {
     listEl.addEventListener('click', handleListClick);
     listEl.addEventListener('submit', handleListSubmit);
 
-        const previousButton = getElement('users-previous');
+    const previousButton = getElement('users-previous');
     const nextButton = getElement('users-next');
     const searchInput = getElement('users-search');
     const roleFilter = getElement('users-role-filter');
 
-    const reloadFilteredUsers = async () => {
-        currentPage = 1;
+    const reloadUsers = async () => {
+        clearMessage();
 
         try {
             await loadUsers();
         } catch (error) {
+            currentPage = displayedPage;
             showMessage(error.message, true);
         }
+    };
+
+    const reloadFilteredUsers = async () => {
+        currentPage = 1;
+        await reloadUsers();
     };
 
     searchInput?.addEventListener('input', reloadFilteredUsers);
@@ -414,13 +445,13 @@ const hookUsersAdmin = async () => {
     previousButton?.addEventListener('click', async () => {
         if (currentPage > 1) {
             currentPage--;
-            await loadUsers();
+            await reloadUsers();
         }
     });
 
     nextButton?.addEventListener('click', async () => {
         currentPage++;
-        await loadUsers();
+        await reloadUsers();
     });
 
 

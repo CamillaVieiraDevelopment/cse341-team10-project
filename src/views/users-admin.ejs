@@ -10,6 +10,7 @@
     class="users-admin-catalog"
     data-current-user-id="<%= currentUser.id %>"
     data-current-user-role="<%= currentUser.role %>"
+>
     <% if (currentUser.role === 'admin') { %>
         <div class="users-admin-filters">
             <div>
@@ -45,18 +46,18 @@
 
     <div class="users-grid" id="users-list"></div>
     <div class="users-pagination" id="users-pagination" hidden>
-    <button type="button" id="users-previous" disabled>
-        Previous
-    </button>
+        <button type="button" id="users-previous" disabled>
+            Previous
+        </button>
 
-    <span id="users-page-info">
-        Page 1 of 1
-    </span>
+        <span id="users-page-info">
+            Page 1 of 1
+        </span>
 
-    <button type="button" id="users-next" disabled>
-        Next
-    </button>
-</div>
+        <button type="button" id="users-next" disabled>
+            Next
+        </button>
+    </div>
 
     <template id="user-card-template">
         <article class="user-card">
