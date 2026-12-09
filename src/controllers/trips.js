@@ -74,9 +74,43 @@ const getTripSchedulesHandler = async (req, res) => {
     try {
         const { id } = req.params;
         const db = getDb();
+        const { month } = req.query;
+        const scheduleQuery = { tripId: id, status: true };
+
+        if (month !== undefined) {
+            if (
+                typeof month !== 'string' ||
+                !/^\d+$/.test(month) ||
+                !Number.isSafeInteger(Number(month)) ||
+                Number(month) < 1 ||
+                Number(month) > 12
+            ) {
+                return res.status(400).json({
+                    message: 'Month must be an integer between 1 and 12.'
+                });
+            }
+
+            const monthNumber = Number(month);
+            const trip = await db.collection('trips').findOne(
+                { id },
+                { projection: { operatingMonths: 1 } }
+            );
+
+            if (
+                Array.isArray(trip?.operatingMonths) &&
+                !trip.operatingMonths.includes(monthNumber)
+            ) {
+                return res.status(200).json([]);
+            }
+
+            scheduleQuery.$or = [
+                { month: monthNumber },
+                { month: { $exists: false } }
+            ];
+        }
 
         const schedules = await db.collection('schedules')
-            .find({ tripId: id, status: true })
+            .find(scheduleQuery)
             .sort({ departureTime: 1 })
             .toArray();
 
