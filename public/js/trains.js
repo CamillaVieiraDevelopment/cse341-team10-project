@@ -26,6 +26,11 @@ const loadTrains = async (page = 1) => {
     previousButton.disabled = true;
     nextButton.disabled = true;
 
+    try {
+        const response = await fetch(
+            `/api/trains?page=${page}&limit=${pageSize}`
+        );
+
     const params = new URLSearchParams({
         page: String(page),
         limit: String(pageSize)
@@ -56,6 +61,17 @@ const loadTrains = async (page = 1) => {
         data.trains.forEach((train) => {
             const card = template.content.cloneNode(true);
 
+            card.querySelector('[data-field="image"]').src = train.imageUrl;
+            card.querySelector('[data-field="image"]').alt = train.imageAlt;
+            card.querySelector('[data-field="name"]').textContent = train.name;
+            card.querySelector('[data-field="operator"]').textContent = train.operator;
+            card.querySelector('[data-field="description"]').textContent = train.description;
+            card.querySelector('[data-field="type"]').textContent = train.type;
+            card.querySelector('[data-field="speed"]').textContent =
+                `${train.maxSpeedKmh} km/h`;
+            card.querySelector('[data-field="seats"]').textContent = train.capacity;
+            card.querySelector('[data-field="power"]').textContent = train.powerSource;
+            card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
             const image = card.querySelector('[data-field="image"]');
             image.src = train.imageUrl || '';
             image.alt = train.imageAlt || train.name;
@@ -77,6 +93,14 @@ const loadTrains = async (page = 1) => {
             trainsList.appendChild(card);
         });
 
+        if (data.trains.length === 0) {
+            loadingMessage.textContent = 'No trains found.';
+        } else {
+            loadingMessage.hidden = true;
+        }
+
+        pageInfo.textContent =
+            `Page ${currentPage} of ${totalPages}`;
         loadingMessage.hidden = true;
 
         if (data.trains.length === 0) {
@@ -99,6 +123,9 @@ const loadTrains = async (page = 1) => {
         loadingMessage.hidden = true;
         errorMessage.textContent = error.message;
         errorMessage.hidden = false;
+    }
+};
+
         pageInfo.textContent = 'Unable to load pages';
     }
 };
@@ -126,4 +153,5 @@ nextButton.addEventListener('click', () => {
     }
 });
 
+loadTrains();
 loadTrains();

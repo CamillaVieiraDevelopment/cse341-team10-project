@@ -1,3 +1,4 @@
+﻿
 import { getDb } from '../db/connect.js';
 
 const DEFAULT_PAGE = 1;
@@ -15,6 +16,10 @@ const parsePositiveInteger = (value, defaultValue) => {
     }
 
     const parsed = Number(value);
+
+    return Number.isSafeInteger(parsed) ? parsed : null;
+};
+
     return Number.isSafeInteger(parsed) ? parsed : null;
 };
 
@@ -29,23 +34,49 @@ const trainsPage = (req, res) => {
  * @swagger
  * /api/trains:
  *   get:
+ *     summary: Retrieve trains with pagination
+ *     description: Returns a paginated list of trains.
  *     summary: Retrieve, search and filter trains with pagination
  *     description: Returns paginated trains with optional keyword search and power source filtering.
  *     tags: [Trains]
  *     parameters:
  *       - in: query
  *         name: page
+ *         description: Page number to retrieve.
+ *         required: false
  *         schema:
  *           type: integer
  *           minimum: 1
  *           default: 1
  *       - in: query
  *         name: limit
+ *         description: Number of trains per page.
+ *         required: false
  *         schema:
  *           type: integer
  *           minimum: 1
  *           maximum: 50
  *           default: 10
+ *     responses:
+ *       200:
+ *         description: Paginated list of trains.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TrainsResponse'
+ *       400:
+ *         description: Invalid pagination parameters.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: Invalid pagination parameters.
+ *                 message:
+ *                   type: string
+ *                   example: Page must be a positive integer and limit must be between 1 and 50.
  *       - in: query
  *         name: search
  *         description: Search train name, operator, type, power source, best-for text and description.
@@ -71,6 +102,16 @@ const trainsApi = async (req, res, next) => {
     try {
         const page = parsePositiveInteger(req.query.page, DEFAULT_PAGE);
         const limit = parsePositiveInteger(req.query.limit, DEFAULT_LIMIT);
+
+        if (page === null || limit === null || limit > MAX_LIMIT) {
+            return res.status(400).json({
+                error: 'Invalid pagination parameters.',
+                message: 'Page must be a positive integer and limit must be between 1 and 50.'
+            });
+        }
+
+        const collection = getDb().collection('trains');
+        const totalItems = await collection.countDocuments({});
         const search = req.query.search ?? '';
         const powerSource = req.query.powerSource ?? '';
 
@@ -116,6 +157,7 @@ const trainsApi = async (req, res, next) => {
         const skip = (page - 1) * limit;
 
         const trains = await collection
+            .find({})
             .find(filter)
             .sort({ name: 1 })
             .skip(skip)
