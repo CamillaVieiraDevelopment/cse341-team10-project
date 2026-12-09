@@ -3,13 +3,10 @@ import { Router } from 'express';
 import {
     getAllTripsHandler,
     getTripByIdHandler,
-<<<<<<< HEAD
     getTripSchedulesHandler,
-=======
     getStationsHandler,
     updateTripHandler,
     deleteTripHandler,
->>>>>>> 673ffe8 (commiting feature 3 changes)
 } from '../controllers/trips.js';
 import { requireApiRole } from '../middleware/auth.js';
 

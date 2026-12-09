@@ -112,15 +112,13 @@ describe('signed out', () => {
     });
 });
 
-<<<<<<< HEAD
-=======
 describe('non-admin users', () => {
     test('GET /api/bookings returns only the passenger user bookings', async () => {
         const response = await request(buildApp(janeUser))
             .get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body.map((booking) => booking.id)).toEqual(['JANE-1']);
+        expect(response.body.items.map((booking) => booking.id)).toEqual(['JANE-1']);
     });
 
     test('GET /api/bookings returns an empty list for a user with no matching email', async () => {
@@ -128,7 +126,7 @@ describe('non-admin users', () => {
             .get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body).toEqual([]);
+        expect(response.body.items).toEqual([]);
     });
 
     test('PUT /api/bookings/:id allows a passenger to update', async () => {
@@ -173,7 +171,6 @@ describe('non-admin users', () => {
     });
 });
 
->>>>>>> 673ffe8 (commiting feature 3 changes)
 describe('GET /api/bookings', () => {
     test('returns every booking for an admin', async () => {
         const response = await request(buildApp(adminUser))
