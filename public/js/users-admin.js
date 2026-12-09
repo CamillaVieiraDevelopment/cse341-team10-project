@@ -4,6 +4,7 @@ const usersById = new Map();
 let currentPage = 1;
 let displayedPage = 1;
 const pageSize = 10;
+let usersRequestId = 0;
 
 const getElement = (id) => {
     return document.getElementById(id);
@@ -126,6 +127,7 @@ const updatePagination = (pagination) => {
 
 // Load users from the API.
 const loadUsers = async () => {
+    const requestId = ++usersRequestId;
     const search = getElement('users-search')?.value.trim() || '';
     const role = getElement('users-role-filter')?.value || '';
 
@@ -142,9 +144,23 @@ const loadUsers = async () => {
         params.set('role', role);
     }
 
-    const payload = await requestJson(
-        `/api/users?${params.toString()}`
-    );
+    let payload;
+
+    try {
+        payload = await requestJson(
+            `/api/users?${params.toString()}`
+        );
+    } catch (error) {
+        if (requestId !== usersRequestId) {
+            return;
+        }
+
+        throw error;
+    }
+
+    if (requestId !== usersRequestId) {
+        return;
+    }
 
     const { pagination } = payload;
 
