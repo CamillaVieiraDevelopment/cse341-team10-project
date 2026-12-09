@@ -1,0 +1,31 @@
+<%- include('./partials/header', { title: 'Trips Admin' }) %>
+
+<section class="content">
+    <h1>Trips Admin</h1>
+    <div id="trips-admin-message" role="status" aria-live="polite">Loading trips...</div>
+    <div id="trips-admin-list"></div>
+</section>
+
+<template id="trip-admin-template">
+    <article class="trip-admin-card">
+        <h2 data-field="name"></h2>
+        <form class="trip-admin-form">
+            <label>Name <input name="name" required></label>
+            <label>Start station
+                <select name="startStation"></select>
+            </label>
+            <label>End station
+                <select name="endStation"></select>
+            </label>
+            <label>Distance <input name="distance" type="number" min="0" required></label>
+            <div class="trip-schedule-options" data-field="schedules"></div>
+            <p data-field="error" role="alert" hidden></p>
+            <button type="submit">Save trip</button>
+            <button type="button" data-action="delete">Delete trip</button>
+        </form>
+    </article>
+</template>
+
+<script src="/js/trips-admin.js"></script>
+
+<%- include('./partials/footer') %>

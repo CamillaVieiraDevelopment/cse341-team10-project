@@ -212,7 +212,7 @@ const login = async (req, res, next) => {
             });
         });
 
-        return res.redirect('/');
+        return res.redirect(user.role.name === 'admin' ? '/admin' : '/dashboard');
     } catch (error) {
         return next(error);
     }

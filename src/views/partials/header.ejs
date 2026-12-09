@@ -50,6 +50,9 @@
                             <span>Welcome, <%= user.name %></span>
                         </li>
                         <li>
+                            <a href="<%= user.role === 'admin' ? '/admin' : '/dashboard' %>">Dashboard</a>
+                        </li>
+                        <li>
                             <form action="/logout" method="POST">
                                 <button type="submit">Logout</button>
                             </form>

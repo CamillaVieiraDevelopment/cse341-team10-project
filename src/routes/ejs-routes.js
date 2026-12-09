@@ -3,7 +3,8 @@ import { homePage, aboutPage, testErrorPage } from "./index.js";
 import { trainsPage } from "./trains.js";
 import railTripsRouter from "./trips.js";
 import { bookingsAdminPage } from "../controllers/bookings.js";
-import { requirePageRole, requirePageLogin} from "../middleware/auth.js";
+import { requirePageLogin, requirePageRole } from "../middleware/auth.js";
+import { getTripsAdminPage } from "../controllers/trips.js";
 
 const router = Router();
 
@@ -33,6 +34,16 @@ router.get(
   }
 );
 
+router.get("/dashboard", requirePageLogin, (req, res) => {
+  if (req.user.role === "admin") {
+    return res.redirect("/admin");
+  }
+
+  return res.render("dashboard", {
+    title: "User Dashboard",
+  });
+});
+
 // About page
 router.get("/about", aboutPage);
 
@@ -48,6 +59,8 @@ router.get(
   requirePageLogin,
   bookingsAdminPage
 );
+
+router.get("/trips-admin", requirePageRole("admin"), getTripsAdminPage);
 
 // Test 500 error page
 router.get("/500", testErrorPage);
