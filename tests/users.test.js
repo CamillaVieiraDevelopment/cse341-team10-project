@@ -160,7 +160,6 @@ describe('GET /api/users', () => {
 
         expect(response.body.pagination.totalItems).toBe(2);
     });
-
     test('searches users by name', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/users?search=Tester');
@@ -168,7 +167,12 @@ describe('GET /api/users', () => {
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
         expect(response.body.users[0].name).toBe('Jane Tester');
-        expect(response.body.pagination.totalItems).toBe(1);
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 1,
+            totalPages: 1,
+        });
     });
 
     test('searches users by username', async () => {
@@ -178,19 +182,31 @@ describe('GET /api/users', () => {
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
         expect(response.body.users[0].username).toBe('jane');
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 1,
+            totalPages: 1,
+        });
     });
 
     test('searches users by email', async () => {
-        const response = await request(buildApp(adminUser))
+           const response = await request(buildApp(adminUser))
             .get('/api/users?search=jane@example.com');
 
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
         expect(response.body.users[0].email).toBe('jane@example.com');
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 1,
+            totalPages: 1,
+        });
     });
 
     test('returns empty results and pagination metadata when no users match', async () => {
-        const response = await request(buildApp(adminUser))
+           const response = await request(buildApp(adminUser))
             .get('/api/users?search=no-such-user');
 
         expect(response.status).toBe(200);
