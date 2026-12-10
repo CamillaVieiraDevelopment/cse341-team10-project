@@ -139,7 +139,7 @@ describe('GET /api/users', () => {
         expect(usernames).toEqual(['admin', 'jane', 'stranger']);
     });
 
-        test('filters users by role', async () => {
+    test('filters users by role', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/users?role=customer');
 
@@ -153,9 +153,9 @@ describe('GET /api/users', () => {
         expect(response.body.pagination.totalItems).toBe(2);
     });
 
-        test('searches users by name', async () => {
+    test('searches users by name', async () => {
         const response = await request(buildApp(adminUser))
-            .get('/api/users?search=jane');
+            .get('/api/users?search=Tester');
 
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
@@ -163,7 +163,7 @@ describe('GET /api/users', () => {
         expect(response.body.pagination.totalItems).toBe(1);
     });
 
-        test('searches users by username', async () => {
+    test('searches users by username', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/users?search=jane');
 
@@ -172,7 +172,7 @@ describe('GET /api/users', () => {
         expect(response.body.users[0].username).toBe('jane');
     });
 
-        test('searches users by email', async () => {
+    test('searches users by email', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/users?search=jane@example.com');
 
@@ -181,7 +181,21 @@ describe('GET /api/users', () => {
         expect(response.body.users[0].email).toBe('jane@example.com');
     });
 
-        test('combines role filtering with pagination', async () => {
+    test('returns empty results and pagination metadata when no users match', async () => {
+        const response = await request(buildApp(adminUser))
+            .get('/api/users?search=no-such-user');
+
+        expect(response.status).toBe(200);
+        expect(response.body.users).toEqual([]);
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalItems: 0,
+            totalPages: 0,
+        });
+    });
+
+    test('combines role filtering with pagination', async () => {
         const response = await request(buildApp(adminUser))
             .get('/api/users?role=customer&page=1&limit=1');
 
@@ -196,7 +210,7 @@ describe('GET /api/users', () => {
         });
     });
 
-        test('rejects invalid pagination values', async () => {
+    test('rejects invalid pagination values', async () => {
         const invalidPage = await request(buildApp(adminUser))
             .get('/api/users?page=0');
 
@@ -333,6 +347,5 @@ describe('User API authentication', () => {
         expect(deleteResponse.status).toBe(401);
     });
 });
-
 
 
