@@ -2,9 +2,15 @@ import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 
+import app from '../app.js';
 import usersApiRouter from '../src/routes/users-api.js';
 import { seedRoles } from '../src/db/seed-roles.js';
-import { createUser } from '../src/models/users.js';
+import {
+    createUser,
+    findUserByEmail,
+    getUserById,
+    verifyPassword,
+} from '../src/models/users.js';
 
 const buildApp = (user) => {
     const app = express();
@@ -250,7 +256,10 @@ describe('PUT /api/users/:id', () => {
             });
 
         expect(response.status).toBe(200);
-                expect(response.body.user.name).toBe('Jane Updated');
+        expect(response.body.user.name).toBe('Jane Updated');
+
+        const savedUser = await getUserById(janeUser.id);
+        expect(savedUser.name).toBe('Jane Updated');
     });
 
     test('prevents a customer from updating another user account', async () => {
@@ -261,6 +270,9 @@ describe('PUT /api/users/:id', () => {
             });
 
         expect(response.status).toBe(403);
+
+        const unchangedUser = await getUserById(strangerUser.id);
+        expect(unchangedUser.name).toBe('Stranger');
     });
 
     test('allows an admin to update another user account', async () => {
@@ -272,6 +284,9 @@ describe('PUT /api/users/:id', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.user.name).toBe('Jane Admin Updated');
+
+        const savedUser = await getUserById(janeUser.id);
+        expect(savedUser.name).toBe('Jane Admin Updated');
     });
 
     test('rejects an update with no allowed fields', async () => {
@@ -291,6 +306,7 @@ describe('DELETE /api/users/:id', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.message).toBe('User deleted successfully.');
+        expect(await getUserById(janeUser.id)).toBeNull();
     });
 
     test('allows a customer to delete their own account', async () => {
@@ -299,6 +315,7 @@ describe('DELETE /api/users/:id', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.message).toBe('User deleted successfully.');
+        expect(await getUserById(janeUser.id)).toBeNull();
     });
 
     test('prevents a customer from deleting another user account', async () => {
@@ -306,6 +323,35 @@ describe('DELETE /api/users/:id', () => {
             .delete(`/api/users/${strangerUser.id}`);
 
         expect(response.status).toBe(403);
+        expect(await getUserById(strangerUser.id)).not.toBeNull();
+    });
+});
+
+describe('POST /register', () => {
+    test('creates a customer account and stores a hashed password', async () => {
+        const response = await request(app)
+            .post('/register')
+            .type('form')
+            .send({
+                name: 'Registered User',
+                username: 'registered_user',
+                email: 'registered@example.com',
+                password: 'Password123!',
+            });
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe('/login?registered=true');
+
+        const savedUser = await findUserByEmail('registered@example.com');
+        expect(savedUser).not.toBeNull();
+        expect(savedUser.name).toBe('Registered User');
+        expect(savedUser.username).toBe('registered_user');
+        expect(savedUser.role.name).toBe('customer');
+        expect(savedUser.passwordHash).not.toBe('Password123!');
+        expect(await verifyPassword(
+            'Password123!',
+            savedUser.passwordHash
+        )).toBe(true);
     });
 });
 
@@ -333,6 +379,5 @@ describe('User API authentication', () => {
         expect(deleteResponse.status).toBe(401);
     });
 });
-
 
 
