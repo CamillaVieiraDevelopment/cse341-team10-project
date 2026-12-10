@@ -97,6 +97,8 @@ describe('GET /api/users', () => {
         expect(response.status).toBe(200);
         expect(response.body.users).toHaveLength(1);
         expect(response.body.users[0].email).toBe('jane@example.com');
+        expect(response.body.users[0]).not.toHaveProperty('passwordHash');
+        expect(response.body.users[0]).not.toHaveProperty('password');
     });
 
     test('returns pagination metadata with default values', async () => {
@@ -236,6 +238,8 @@ describe('GET /api/users/:id', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.user.email).toBe('jane@example.com');
+        expect(response.body.user).not.toHaveProperty('passwordHash');
+        expect(response.body.user).not.toHaveProperty('password');
     });
 
     
@@ -333,6 +337,4 @@ describe('User API authentication', () => {
         expect(deleteResponse.status).toBe(401);
     });
 });
-
-
 
