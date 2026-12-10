@@ -35,3 +35,9 @@ export const loginAs = async (email) => {
 
     return agent;
 };
+
+
+// Returns a Supertest agent that is not signed in.
+export const loginAsNobody = async () => {
+    return request.agent(app);
+};
